@@ -23,6 +23,10 @@ test('score a toss, miss without changing the score, then restock', async ({ pag
   await expect(liveScore).toBeHidden();
   const points = Number(await lastScore.textContent());
   expect(points).toBeGreaterThan(airbornePoints);
+  const reveal = page.locator('#score-reveal');
+  await expect(reveal).toBeVisible();
+  await expect(reveal.locator('.score-reveal-number')).toHaveText(String(points));
+  await expect(reveal).toBeHidden();
   await expect(page.locator('#score-distance')).toHaveText(`${(points / 10).toFixed(1)} M FALL`);
   await expect(page.locator('#launch')).toBeEnabled();
   await page.mouse.click(1050, 106);
@@ -38,6 +42,31 @@ test('score a toss, miss without changing the score, then restock', async ({ pag
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(page.locator('#shots')).toHaveText('00');
   await expect(target).toBeVisible();
+});
+
+test('only scores above half the maximum stamp each digit', async ({ page }) => {
+  await page.goto('/');
+  const details = await page.evaluate(async () => {
+    const modulePath = '/src/score-reveal.ts';
+    const { createScoreReveal } = await import(modulePath);
+    const panel = document.querySelector('#score-reveal')!.cloneNode(true) as HTMLElement;
+    panel.id = 'stamp-example';
+    document.querySelector('#range')!.append(panel);
+    const reveal = createScoreReveal(panel);
+    reveal.show(250, 500);
+    const number = panel.querySelector('.score-reveal-number')!;
+    const regularSize = parseFloat(getComputedStyle(number).fontSize);
+    const regularDigits = number.childElementCount;
+    reveal.show(251, 500);
+    const stampDelays = Array.from(number.children, digit => getComputedStyle(digit).animationDelay);
+    return {
+      regularDigits, stampDelays,
+      larger: parseFloat(getComputedStyle(number).fontSize) > regularSize,
+      fadeDelay: getComputedStyle(panel).animationDelay,
+    };
+  });
+  expect(details).toEqual({ regularDigits: 0, stampDelays: ['0s', '0.075s', '0.15s'], larger: true, fadeDelay: '1s' });
+  await expect(page.locator('#stamp-example')).toBeHidden();
 });
 
 test('a mountain collision recalls the hawk even if the player orbits', async ({ page }) => {

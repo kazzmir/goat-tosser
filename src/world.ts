@@ -176,9 +176,13 @@ export function landscape(scene: T.Scene) {
   rim.position.set(40, 28, -46);
   const terrain = new T.Group();
   terrain.scale.set(terrainWidthScale, terrainHeightScale, terrainWidthScale);
-  terrain.add(mountain());
+  const surface = mountain();
+  terrain.add(surface);
   scatter(terrain);
   scene.add(hemi, sun, rim, terrain);
+  surface.geometry.computeBoundingBox();
+  const bounds = surface.geometry.boundingBox!;
+  return (bounds.max.y - bounds.min.y) * terrainHeightScale;
 }
 
 const white = flat('#f3e6ce'), light = flat('#fff5e0'), muzzle = flat('#a9a28f');

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { goat, hawk, height, landscape, random, shadow, terrainWidthScale } from './world';
+import { createScoreReveal } from './score-reveal';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -44,7 +45,8 @@ function game() {
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
   }
-  const scene = new T.Scene(); landscape(scene);
+  const scene = new T.Scene(), terrainRelief = landscape(scene);
+  const scoreReveal = createScoreReveal(el('score-reveal'));
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -66,6 +68,11 @@ function game() {
   const maxAimDistance = launchOffset + launchVelocity * maxFlightTime;
   const farSide = 80 * terrainWidthScale;
   const goatGravity = 25, pointsPerMeter = 10;
+  const grabHeight = 2.38, carryOffset = 2.1, liftDuration = .49, liftSpeed = 13, liftAcceleration = 8, tossSpeed = 12.8;
+  const tossRise = tossSpeed ** 2 / (2 * goatGravity);
+  // Ideal summit-to-floor toss, including the hawk's lift and the climb after release.
+  const liftRise = grabHeight - carryOffset + liftSpeed * liftDuration + .5 * liftAcceleration * liftDuration ** 2;
+  const theoreticalMaximum = Math.round((terrainRelief + liftRise + tossRise) * pointsPerMeter);
   let fallApex = 0;
   const fallPoints = (altitude: number) => Math.round(Math.max(0, fallApex - altitude) * pointsPerMeter);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -140,6 +147,7 @@ function game() {
     goats.forEach(g => { g.alive = true; g.group.visible = true; g.angle = starts[g.index][0]; g.group.rotation.set(0, 0, 0); });
     tossesLabel.textContent = shotsLabel.textContent = '00';
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
+    scoreReveal.hide();
     wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
     aim.set(.5, .52); usePointerAim = false;
     setPhase('ready', 'HAWK READY');
@@ -317,22 +325,25 @@ function game() {
         segment.closestPointToPoint(target, true, v);
         if (v.distanceToSquared(target) > 1.95 ** 2) continue;
         grabbed = g; g.shade.visible = false;
-        pos.copy(g.group.position).y += 2.38;
+        pos.copy(g.group.position).y += grabHeight;
         setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('grab');
         return;
       }
       if (terrainHit) recallHawk('HIT THE MOUNTAIN');
       else if (pos.dot(outboundAxis) >= farSide || elapsed >= maxFlightTime) recallHawk('FLEW PAST THE RANGE');
     } else if (phase === 'lift' && grabbed) {
-      pos.y += dt * (13 + elapsed * 8);
-      pos.addScaledVector(direction, dt * 7);
+      const from = Math.max(0, elapsed - dt), until = Math.min(elapsed, liftDuration);
+      const liftDt = until - from;
+      pos.y += liftDt * (liftSpeed + liftAcceleration * (from + until) * .5);
+      pos.x += direction.x * liftDt * 7;
+      pos.z += direction.z * liftDt * 7;
       bird.group.lookAt(v.copy(pos).addScaledVector(direction, 1).addScaledVector(worldUp, .6));
-      grabbed.group.position.copy(pos).y -= 2.1;
+      grabbed.group.position.copy(pos).y -= carryOffset;
       grabbed.group.rotation.x = Math.sin(elapsed * 12) * .24;
-      if (elapsed > .49) {
+      if (elapsed >= liftDuration) {
         v.set(pos.x, 0, pos.z).normalize();
-        velocity.copy(v).multiplyScalar(12.5); velocity.y = 12.8;
-        fallApex = grabbed.group.position.y + velocity.y ** 2 / (2 * goatGravity);
+        velocity.copy(v).multiplyScalar(12.5); velocity.y = tossSpeed;
+        fallApex = grabbed.group.position.y + tossRise;
         setPhase('fall', 'GOAT AIRBORNE');
         recallHawk();
       }
@@ -345,6 +356,7 @@ function game() {
         const points = fallPoints(ground);
         landedScore.textContent = String(points);
         scoreDistance.textContent = `${(points / pointsPerMeter).toFixed(1)} M FALL`;
+        scoreReveal.show(points, theoreticalMaximum);
         p.y = ground; spawnBurst(p);
         grabbed.alive = false; model.visible = false; grabbed = undefined;
         tosses++; tossesLabel.textContent = pad(tosses); cue('land');
