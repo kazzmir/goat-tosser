@@ -38,7 +38,7 @@ function game() {
   let renderer: T.WebGLRenderer;
   try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); }
   catch {
-    el('error').hidden = false; reticle.hidden = true;
+    el('error').hidden = false; reticle.style.display = 'none';
     [launchButton, el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
@@ -62,7 +62,7 @@ function game() {
   let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined;
   const launchVelocity = 104;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const starts = [[-.82, 38], [-.44, 22], [-.30, 44], [.19, 31], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
+  const starts = [[-.82, 38], [-.44, 22], [-.44, 46], [.08, 29], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
   type Goat = ReturnType<typeof goat> & { angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean; marker: HTMLDivElement; shade: T.Mesh; };
   const goats: Goat[] = starts.map(([angle, radius], index) => {
     const model = goat(), shade = shadow(), marker = document.createElement('div');
@@ -120,7 +120,7 @@ function game() {
   function resize() {
     width = viewport.clientWidth; viewHeight = Math.max(1, viewport.clientHeight);
     camera.aspect = Math.max(.25, width / viewHeight);
-    camera.fov = camera.aspect < 1 ? 53 : 41;
+    camera.fov = camera.aspect < 1 ? 53 : 43;
     camera.updateProjectionMatrix(); renderer.setSize(width, viewHeight, false);
   }
   new ResizeObserver(resize).observe(viewport); resize();
@@ -309,7 +309,7 @@ function game() {
     azimuth += (wantedAzimuth - azimuth) * damp; elevation += (wantedElevation - elevation) * damp;
     const distance = camera.aspect < 1 ? 155 : 119;
     camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * distance, 16 + Math.sin(elevation) * distance, Math.cos(azimuth) * Math.cos(elevation) * distance);
-    camera.lookAt(0, camera.aspect < 1 ? 17 : 14, 0); camera.updateMatrixWorld();
+    camera.lookAt(0, camera.aspect < 1 ? 22 : 17, 0); camera.updateMatrixWorld();
     bearing.textContent = `${String((Math.round(T.MathUtils.radToDeg(azimuth)) % 360 + 360) % 360).padStart(3, '0')}°`;
     for (const g of goats) {
       if (!g.alive || g === grabbed) continue;

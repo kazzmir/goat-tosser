@@ -15,7 +15,7 @@ const peaks = [
   [29, -3, 25, 34, 37], [-30, 8, 19, 31, 31], [7, 20, 24, 42, 32],
 ];
 
-export function height(x: number, z: number) {
+function rawHeight(x: number, z: number) {
   const r = Math.hypot(x, z);
   let hill = 0;
   for (const [px, pz, h, sx, sz] of peaks) {
@@ -30,23 +30,44 @@ export function height(x: number, z: number) {
   return hill + detail * envelope + (1.4 * Math.cos(x * .075 - z * .12) + 1.1) * envelope - 1.5;
 }
 
-const rock = new T.Color('#706b5c');
-const rockShade = new T.Color('#4d5147');
+const rock = new T.Color('#747365');
+const rockShade = new T.Color('#474d49');
 const grass = new T.Color('#586741');
 const meadow = new T.Color('#849061');
 const foot = new T.Color('#465849');
 const snow = new T.Color('#e1e5ce');
 const ice = new T.Color('#abb9b1');
 
+const count = 73, step = 2.55;
+const cells: T.Vector3[][][] = [];
+
+// The same triangles drive rendering, hoof placement and terrain collisions.
+export function height(x: number, z: number) {
+  const u = Math.floor(x / step + count / 2), v = Math.floor(z / step + count / 2);
+  for (let j = Math.max(0, v - 1); j < Math.min(count, v + 2); j++) {
+    for (let i = Math.max(0, u - 1); i < Math.min(count, u + 2); i++) {
+      const tris = cells[j]?.[i];
+      if (!tris) continue;
+      for (let k = 0; k < tris.length; k += 3) {
+        const a = tris[k], b = tris[k + 1], c = tris[k + 2];
+        const bx = b.x - a.x, bz = b.z - a.z, cx = c.x - a.x, cz = c.z - a.z;
+        const dx = x - a.x, dz = z - a.z, det = bx * cz - bz * cx;
+        const s = (dx * cz - dz * cx) / det, t = (bx * dz - bz * dx) / det;
+        if (s >= -1e-7 && t >= -1e-7 && s + t <= 1 + 1e-7) return a.y + s * (b.y - a.y) + t * (c.y - a.y);
+      }
+    }
+  }
+  return rawHeight(x, z);
+}
+
 function mountain() {
   const rng = random(2190), grid: T.Vector3[][] = [], positions: number[] = [], colors: number[] = [];
-  const count = 73, step = 2.55;
   for (let j = 0; j <= count; j++) {
     grid[j] = [];
     for (let i = 0; i <= count; i++) {
       const x = (i - count / 2) * step + (rng() - .5) * 1.7;
       const z = (j - count / 2) * step + (rng() - .5) * 1.7;
-      grid[j][i] = new T.Vector3(x, height(x, z), z);
+      grid[j][i] = new T.Vector3(x, rawHeight(x, z), z);
     }
   }
   const ab = new T.Vector3(), ac = new T.Vector3(), normal = new T.Vector3();
@@ -56,24 +77,37 @@ function mountain() {
     const up = normal.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).normalize().y;
     const pattern = .5 + .5 * Math.cos(x * .38 + z * .16 + Math.sin(z * .55));
     const alpineLine = 25 + 4 * Math.sin(x * .25) + 3 * Math.sin(z * .42 + x * .28);
-    const snowLine = 34 + 4 * Math.sin(x * .39 + z * .14) + 2 * Math.cos(z * .55);
+    const snowLine = 32 + 4 * Math.sin(x * .39 + z * .14) + 2 * Math.cos(z * .55);
     const color = grass.clone().lerp(meadow, pattern * .70);
     if (y < 6) color.lerp(foot, .65 - y * .05);
     if (y > alpineLine || (up < .73 && y > 8)) color.copy(rockShade).lerp(rock, pattern * .8 + .10);
     if (y > snowLine && (up > .66 || y > 44)) color.copy(ice).lerp(snow, .45 + .55 * pattern);
     color.multiplyScalar(.88 + rng() * .24);
-    for (const v of [a, b, c]) { positions.push(v.x, v.y, v.z); colors.push(color.r, color.g, color.b); }
+    for (const v of [a, b, c]) {
+      positions.push(v.x, v.y, v.z);
+      colors.push(color.r, color.g, color.b, 1 - T.MathUtils.smoothstep(Math.hypot(v.x, v.z), 68, 87));
+    }
   }
   for (let j = 0; j < count; j++) for (let i = 0; i < count; i++) {
     const a = grid[j][i], b = grid[j][i + 1], c = grid[j + 1][i], d = grid[j + 1][i + 1];
-    if (rng() < .5) { triangle(a, c, b); triangle(b, c, d); }
-    else { triangle(a, c, d); triangle(a, d, b); }
+    cells[j] ??= [];
+    const verts = rng() < .5 ? [a, c, b, b, c, d] : [a, c, d, a, d, b];
+    cells[j][i] = verts;
+    triangle(verts[0], verts[1], verts[2]); triangle(verts[3], verts[4], verts[5]);
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
   geo.computeVertexNormals();
-  return new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, alphaTest: .02 }));
+  // Fill opaque terrain depth first, then blend only its soft outer edge.
+  const depth = new T.Mesh(geo, mesh.material.clone());
+  depth.material.transparent = false;
+  depth.material.colorWrite = false;
+  depth.material.alphaTest = .99;
+  mesh.add(depth);
+  mesh.renderOrder = -1;
+  return mesh;
 }
 
 const flat = (color: string) => new T.MeshStandardMaterial({ color, flatShading: true, roughness: 1 });
@@ -88,7 +122,7 @@ function scatter(scene: T.Scene) {
     const x = Math.sin(a) * r, z = Math.cos(a) * r, y = height(x, z);
     const sl = Math.hypot(height(x + 1, z) - y, height(x, z + 1) - y);
     const patch = .5 + .5 * Math.sin(x * .162 + Math.cos(z * .195) * 2.4) * Math.cos(z * .125);
-    if (y > 15 || sl > .85 || rng() > patch ** 2 * .66 || (r < 31 && y > 8)) continue;
+    if (y > 15 || sl > .85 || rng() > patch ** 2 * .66 || (r < 31 && y > 8) || r > 72 + rng() * 4) continue;
     const s = .65 + rng() ** 1.4 * 1.2;
     trees.push({ x, y, z, s, angle: rng() * 6.28, color: new T.Color('#273d2c').lerp(new T.Color('#4a6345'), rng()) });
   }
@@ -116,8 +150,8 @@ function scatter(scene: T.Scene) {
   for (let i = 0; i < rocks.count; i++) {
     const a = rng() * Math.PI * 2, r = 5 + rng() * 73;
     const x = Math.sin(a) * r, z = Math.cos(a) * r, y = height(x, z);
-    const s = .16 + rng() ** 3 * 1.4;
-    transform.position.set(x, y - .22 * s, z);
+    const s = .13 + rng() ** 3 * .84;
+    transform.position.set(x, y - .30 * s, z);
     transform.rotation.set(rng(), rng() * 6, rng());
     transform.scale.set(s * (1.2 + rng()), s * (.55 + rng() * .45), s);
     transform.updateMatrix();
@@ -134,10 +168,7 @@ export function landscape(scene: T.Scene) {
   sun.position.set(-47, 67, 34);
   const rim = new T.DirectionalLight('#b8d7cf', .65);
   rim.position.set(40, 28, -46);
-  const ground = new T.Mesh(new T.PlaneGeometry(450, 450), flat('#536859'));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -1.65;
-  scene.add(hemi, sun, rim, ground, mountain());
+  scene.add(hemi, sun, rim, mountain());
   scatter(scene);
 }
 
