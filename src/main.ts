@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { goat, hawk, height, landscape, random, shadow, terrainWidthScale } from './world';
 import { createScoreReveal } from './score-reveal';
+import { createIdleHawk } from './idle-hawk';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -49,10 +50,19 @@ function game() {
   const scoreReveal = createScoreReveal(el('score-reveal'));
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.autoClear = false;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   viewport.append(renderer.domElement);
   const camera = new T.PerspectiveCamera(41, 1, .25, 355);
   const bird = hawk(); scene.add(bird.group);
+  const portrait = new T.Scene(), portraitCamera = new T.PerspectiveCamera(41, 1, .25, 20);
+  const idleHawk = createIdleHawk();
+  const portraitKey = new T.DirectionalLight('#ffe3b6', 2.55);
+  const portraitRim = new T.DirectionalLight('#ccdfe0', 1.25);
+  portraitKey.position.set(-5, 8, 4);
+  portraitRim.position.set(4, 3, -12);
+  portrait.add(idleHawk.group, new T.HemisphereLight('#f1e6d5', '#756b57', 1.65), portraitKey, portraitRim);
+  idleHawk.group.rotation.y = -1.09;
   const rng = random(84), fxRng = random(702);
   const ray = new T.Raycaster(), aim = new T.Vector2(.5, .52);
   const target = new T.Vector3(), v = new T.Vector3(), probe = new T.Vector3();
@@ -134,8 +144,14 @@ function game() {
   function resize() {
     width = viewport.clientWidth; viewHeight = Math.max(1, viewport.clientHeight);
     camera.aspect = Math.max(.25, width / viewHeight);
-    camera.fov = camera.aspect < 1 ? 44 : 34;
+    const narrow = camera.aspect < 1;
+    camera.fov = narrow ? 44 : 34;
     camera.updateProjectionMatrix(); renderer.setSize(width, viewHeight, false);
+    portraitCamera.aspect = camera.aspect; portraitCamera.fov = camera.fov;
+    portraitCamera.updateProjectionMatrix();
+    const portraitDepth = 8.5, halfHeight = portraitDepth * Math.tan(T.MathUtils.degToRad(camera.fov * .5));
+    idleHawk.group.position.set(halfHeight * camera.aspect * (narrow ? .27 : .47), -halfHeight * (narrow ? .68 : .72), -portraitDepth);
+    idleHawk.group.scale.setScalar(halfHeight * (narrow ? .215 : .25));
   }
   new ResizeObserver(resize).observe(viewport); resize();
 
@@ -420,7 +436,13 @@ function game() {
     reticle.classList.toggle('locked', Boolean(locked));
     targetLabel.textContent = locked && phase === 'ready' ? `G-${pad(locked.index + 1)} · IN RANGE` : '';
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
+    renderer.clear();
     renderer.render(scene, camera);
+    if (!bird.group.visible) {
+      idleHawk.update(dt);
+      renderer.clearDepth();
+      renderer.render(portrait, portraitCamera);
+    }
   });
 }
 

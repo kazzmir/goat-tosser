@@ -110,6 +110,33 @@ test('orbit, open the flight manual and toggle sound', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Mute sound' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the detailed idle hawk blinks and raises and lowers its beak', async ({ page }) => {
+  await page.goto('/');
+  const pose = await page.evaluate(async () => {
+    const modulePath = '/src/idle-hawk.ts';
+    const { createIdleHawk } = await import(modulePath);
+    const hawk = createIdleHawk();
+    const head = hawk.group.getObjectByName('head');
+    const eye = head.getObjectByName('eye-aperture');
+    hawk.update(0);
+    const restingPitch = head.rotation.x;
+    hawk.update(2.685);
+    const closed = eye.scale.y;
+    hawk.update(.1);
+    const reopened = eye.scale.y;
+    hawk.update(3.04);
+    const raisedPitch = head.rotation.x;
+    hawk.update(.9);
+    const loweredPitch = head.rotation.x;
+    return { closed, reopened, restingPitch, raisedPitch, loweredPitch, surfaceVertices: head.children[0].geometry.attributes.position.count };
+  });
+  expect(pose.surfaceVertices).toBeGreaterThan(3_000);
+  expect(pose.closed).toBeLessThan(.1);
+  expect(pose.reopened).toBe(1);
+  expect(pose.raisedPitch).toBeLessThan(pose.restingPitch - .2);
+  expect(pose.loweredPitch).toBeCloseTo(pose.restingPitch, 1);
+});
+
 test.describe('touchscreen', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
