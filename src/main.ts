@@ -55,13 +55,15 @@ function game() {
   const target = new T.Vector3(), v = new T.Vector3(), probe = new T.Vector3();
   const forward = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3();
   const direction = new T.Vector3(), previous = new T.Vector3(), velocity = new T.Vector3();
+  const outboundAxis = new T.Vector3(), home = new T.Vector3(), homeward = new T.Vector3();
   const aimPoint = new T.Vector3(), worldUp = new T.Vector3(0, 1, 0);
   let width = 1, viewHeight = 1, azimuth = .22, elevation = .245, wantedAzimuth = azimuth, wantedElevation = elevation;
   let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, toastUntil = 0;
-  let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'cooldown' = 'ready';
-  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined;
-  const launchVelocity = 112, maxFlightTime = 2.8, launchOffset = 18;
+  let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'return' = 'ready';
+  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, returning = false;
+  const launchVelocity = 112, returnVelocity = 132, maxFlightTime = 2.8, launchOffset = 18;
   const maxAimDistance = launchOffset + launchVelocity * maxFlightTime;
+  const farSide = 80 * terrainWidthScale;
   const pad = (n: number) => String(n).padStart(2, '0');
   const starts = [[-.82, 38], [-.44, 22], [-.44, 46], [.08, 29], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
   type Goat = ReturnType<typeof goat> & { angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean; marker: HTMLDivElement; shade: T.Mesh; };
@@ -127,7 +129,7 @@ function game() {
   new ResizeObserver(resize).observe(viewport); resize();
 
   function reset(initial = false) {
-    current = 0; shots = 0; tosses = 0; grabbed = undefined; locked = undefined;
+    current = 0; shots = 0; tosses = 0; grabbed = undefined; locked = undefined; returning = false;
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; bird.group.visible = false; streak.visible = false;
@@ -244,19 +246,63 @@ function game() {
       }
     }
     direction.subVectors(aimPoint, origin).normalize();
+    outboundAxis.set(-camera.position.x, 0, -camera.position.z).normalize();
     bird.group.lookAt(v.copy(origin).add(direction));
     bird.group.visible = true;
     shots++; shotsLabel.textContent = pad(shots);
     cue('launch'); setPhase('flight', 'HAWK IN FLIGHT');
   }
 
+  function readyHawk() {
+    setPhase('ready', tosses === goats.length ? 'RANGE CLEARED' : 'HAWK READY');
+  }
+
+  function recallHawk(miss?: string) {
+    returning = true; streak.visible = false;
+    if (miss) {
+      setPhase('return', 'RECALLING HAWK');
+      notify(`MISSED · ${miss}`); cue('miss');
+    }
+  }
+
+  function updateReturn(dt: number) {
+    if (!returning) return;
+    const pos = bird.group.position;
+    camera.getWorldDirection(forward); right.crossVectors(forward, worldUp).normalize();
+    home.copy(camera.position).addScaledVector(forward, launchOffset).addScaledVector(right, 2.8);
+    const distance = home.distanceTo(pos), step = returnVelocity * dt;
+    if (distance <= step + .5) {
+      returning = false; bird.group.visible = false;
+      if (phase === 'return') readyHawk();
+      return;
+    }
+    homeward.subVectors(home, pos);
+    // A player can orbit mid-flight. Climb over any ridge between the hawk and its moving destination.
+    for (let ahead = 3; ahead < distance; ahead += 4) {
+      const t = ahead / distance;
+      probe.copy(pos).lerp(home, t);
+      const clearance = height(probe.x, probe.z) + 2.4;
+      homeward.y = Math.max(homeward.y, (clearance - pos.y) / t);
+    }
+    pos.addScaledVector(homeward.normalize(), step);
+    pos.y = Math.max(pos.y, height(pos.x, pos.z) + .6);
+    bird.group.lookAt(v.copy(pos).add(homeward));
+  }
+
   const segment = new T.Line3();
   function updateFlight(dt: number) {
     const pos = bird.group.position, elapsed = current - phaseStart;
-    bird.wingPivots.forEach((wing, i) => { wing.rotation.z = Math.sin(current * (phase === 'lift' ? 19 : 14)) * (i === 0 ? 1 : -1) * .25; });
+    const wingSpeed = phase === 'lift' || returning ? 19 : 14;
+    bird.wingPivots.forEach((wing, i) => { wing.rotation.z = Math.sin(current * wingSpeed) * (i === 0 ? 1 : -1) * .25; });
     streak.visible = phase === 'flight';
     if (phase === 'flight') {
-      previous.copy(pos); pos.addScaledVector(direction, dt * launchVelocity);
+      previous.copy(pos);
+      const step = dt * launchVelocity, samples = Math.max(1, Math.ceil(step / .55));
+      let terrainHit = false;
+      for (let i = 1; i <= samples; i++) {
+        pos.copy(previous).addScaledVector(direction, step * i / samples);
+        if (pos.y <= height(pos.x, pos.z) + .4) { terrainHit = true; break; }
+      }
       segment.set(previous, pos);
       streak.scale.y = Math.min(5.8, elapsed * launchVelocity);
       streak.position.copy(pos).addScaledVector(direction, -streak.scale.y * .66); streak.quaternion.setFromUnitVectors(worldUp, direction);
@@ -270,10 +316,8 @@ function game() {
         setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('grab');
         return;
       }
-      if (pos.y <= height(pos.x, pos.z) + .12 || elapsed > maxFlightTime) {
-        bird.group.visible = false; streak.visible = false;
-        setPhase('cooldown', 'RECALLING HAWK'); notify('MISSED · TRY ANOTHER ANGLE'); cue('miss');
-      }
+      if (terrainHit) recallHawk('HIT THE MOUNTAIN');
+      else if (pos.dot(outboundAxis) >= farSide || elapsed >= maxFlightTime) recallHawk('FLEW PAST THE RANGE');
     } else if (phase === 'lift' && grabbed) {
       pos.y += dt * (13 + elapsed * 8);
       pos.addScaledVector(direction, dt * 7);
@@ -284,21 +328,20 @@ function game() {
         v.set(pos.x, 0, pos.z).normalize();
         velocity.copy(v).multiplyScalar(12.5); velocity.y = 12.8;
         setPhase('fall', 'GOAT AIRBORNE');
+        recallHawk();
       }
     } else if (phase === 'fall' && grabbed) {
-      pos.addScaledVector(direction, dt * 25); pos.y += dt * 15;
       const model = grabbed.group, p = model.position;
       p.addScaledVector(velocity, dt); velocity.y -= 25 * dt;
       model.rotation.x += dt * 5.6; model.rotation.z += dt * 3.1; model.rotation.y += dt * 1.7;
       if (p.y <= height(p.x, p.z) + .45 && velocity.y < 0) {
         p.y = height(p.x, p.z); spawnBurst(p);
         grabbed.alive = false; model.visible = false; grabbed = undefined;
-        bird.group.visible = false; tosses++; tossesLabel.textContent = pad(tosses); cue('land');
-        setPhase('cooldown', tosses === goats.length ? 'RANGE CLEARED' : 'RECALLING HAWK');
+        tosses++; tossesLabel.textContent = pad(tosses); cue('land');
+        if (returning) setPhase('return', 'RECALLING HAWK');
+        else readyHawk();
         notify(tosses === goats.length ? 'RANGE CLEARED · 8 / 8' : 'DIRECT HIT · GOAT TOSSED');
       }
-    } else if (phase === 'cooldown' && elapsed > .55) {
-      setPhase('ready', tosses === goats.length ? 'RANGE CLEARED' : 'HAWK READY');
     }
   }
 
@@ -321,6 +364,7 @@ function game() {
       g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * .33; });
     }
     updateFlight(dt);
+    updateReturn(dt);
     bits.forEach((bit, i) => {
       bit.p.addScaledVector(bit.v, dt); bit.v.y -= 21 * dt;
       const ground = height(bit.p.x, bit.p.z) + .085;

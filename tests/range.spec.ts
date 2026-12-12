@@ -16,13 +16,30 @@ test('aim, launch, toss, miss and restock the range', async ({ page }) => {
   await expect(target).toBeHidden();
   await expect(page.locator('#launch')).toBeEnabled();
   await page.mouse.click(1050, 106);
-  await expect(page.locator('#toast')).toContainText('MISSED');
+  await expect(page.locator('#toast')).toContainText('FLEW PAST THE RANGE');
+  await expect(page.locator('#status')).toContainText('RECALLING HAWK');
+  await expect(page.locator('#launch')).toBeDisabled();
+  await expect(page.locator('#launch')).toBeEnabled();
   await expect(page.locator('#shots')).toHaveText('02');
   await expect(page.locator('#tosses')).toHaveText('01');
   await page.getByRole('button', { name: 'Reset range' }).click();
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(page.locator('#shots')).toHaveText('00');
   await expect(target).toBeVisible();
+});
+
+test('a mountain collision recalls the hawk even if the player orbits', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.marker[data-goat="2"]')).toBeVisible();
+  await page.mouse.click(650, 310);
+  await expect(page.locator('#toast')).toContainText('HIT THE MOUNTAIN');
+  await expect(page.locator('#status')).toContainText('RECALLING HAWK');
+  await expect(page.locator('#launch')).toBeDisabled();
+  await page.getByRole('button', { name: 'Orbit right' }).click();
+  await expect(page.locator('#status')).toContainText('HAWK READY');
+  await expect(page.locator('#launch')).toBeEnabled();
+  await expect(page.locator('#tosses')).toHaveText('00');
 });
 
 test('orbit, open the flight manual and toggle sound', async ({ page }) => {
