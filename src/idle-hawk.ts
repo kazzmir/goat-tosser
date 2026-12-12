@@ -121,7 +121,9 @@ function bill(parent: T.Group, profile: number[][], upper: boolean) {
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setIndex(faces); geo.computeVertexNormals();
-  parent.add(new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .52 })));
+  const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: .52 }));
+  parent.add(mesh);
+  return mesh;
 }
 
 function irisTexture() {
@@ -181,7 +183,13 @@ export function createIdleHawk() {
   group.add(head);
   plumage(group, new T.Vector3(0, -.93, -.21), new T.Vector3(.63, 1.04, .65), true);
   plumage(head, new T.Vector3(0, .17, .01), new T.Vector3(.67, .725, .76), false);
-  bill(head, [[.61, -.177, .19, .068], [.77, -.175, .204, .077], [.96, -.206, .158, .069], [1.10, -.242, .092, .042], [1.18, -.277, .006, .005]], false);
+  const jaw = new T.Group();
+  jaw.name = 'lower-beak-hinge';
+  jaw.position.set(0, -.16, .56);
+  head.add(jaw);
+  const lower = bill(jaw, [[.61, -.177, .19, .068], [.77, -.175, .204, .077], [.96, -.206, .158, .069], [1.10, -.242, .092, .042], [1.18, -.277, .006, .005]], false);
+  lower.position.copy(jaw.position).negate();
+  oval(jaw, surface('#633c3a'), 0, .041, .35, .086, .019, .132);
   bill(head, [[.53, -.007, .225, .143], [.70, .007, .252, .168], [.92, -.027, .207, .154], [1.105, -.104, .146, .122], [1.207, -.234, .094, .098], [1.222, -.393, .057, .059], [1.166, -.482, .005, .004]], true);
   const nostril = surface('#52301d', .91);
   for (const side of [-1, 1]) {
@@ -190,7 +198,7 @@ export function createIdleHawk() {
   }
   const apertures = eyes(head);
   const rng = random(93);
-  let time = 0, nextBlink = 2.6, nextLook = 5.0;
+  let time = 0, nextBlink = 2.6, nextLook = 5.0, nextGape = 4.45;
 
   function update(dt: number) {
     time += dt;
@@ -204,6 +212,9 @@ export function createIdleHawk() {
     const lookAge = time - nextLook;
     const look = lookAge > 0 && lookAge < 1.65 ? Math.sin(Math.PI * lookAge / 1.65) ** 2 : 0;
     if (lookAge >= 1.65) nextLook = time + 4.5 + 3.5 * rng();
+    const gapeAge = time - nextGape;
+    jaw.rotation.x = .46 * smooth(gapeAge, 0, .23) * (1 - smooth(gapeAge, .34, .78));
+    if (gapeAge >= .78) nextGape = time + 4.6 + 3.7 * rng();
     head.rotation.x = -.035 - .27 * look + .014 * Math.sin(time * 2.15);
     head.rotation.y = T.MathUtils.degToRad(25) * Math.sin(time * .28 + Math.asin(.2));
     head.rotation.z = .018 * Math.sin(time * 1.65);

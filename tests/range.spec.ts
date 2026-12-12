@@ -110,7 +110,7 @@ test('orbit, open the flight manual and toggle sound', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Mute sound' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the idle hawk scans the mountain, blinks, and raises its beak', async ({ page }) => {
+test('the idle hawk scans the mountain, blinks, and moves its beak', async ({ page }) => {
   await page.goto('/');
   const pose = await page.evaluate(async () => {
     const modulePath = '/src/idle-hawk.ts';
@@ -118,7 +118,9 @@ test('the idle hawk scans the mountain, blinks, and raises its beak', async ({ p
     const hawk = createIdleHawk();
     const head = hawk.group.getObjectByName('head');
     const eye = head.getObjectByName('eye-aperture');
+    const jaw = head.getObjectByName('lower-beak-hinge');
     hawk.update(0);
+    const restingJaw = jaw.rotation.x;
     const restingPitch = head.rotation.x;
     const angle = () => (hawk.group.rotation.y + head.rotation.y) * 180 / Math.PI;
     const startAngle = angle();
@@ -126,13 +128,16 @@ test('the idle hawk scans the mountain, blinks, and raises its beak', async ({ p
     const closed = eye.scale.y;
     hawk.update(.1);
     const reopened = eye.scale.y;
-    hawk.update(3.04);
+    hawk.update(1.95);
+    const openJaw = jaw.rotation.x;
+    hawk.update(1.09);
+    const closedJaw = jaw.rotation.x;
     const raisedPitch = head.rotation.x;
     hawk.update(.9);
     const loweredPitch = head.rotation.x;
     const sweep = Array.from({ length: 112 }, () => { hawk.update(.25); return angle(); });
     return {
-      closed, reopened, restingPitch, raisedPitch, loweredPitch,
+      closed, reopened, restingPitch, raisedPitch, loweredPitch, restingJaw, openJaw, closedJaw,
       startAngle, minAngle: Math.min(...sweep), maxAngle: Math.max(...sweep),
       surfaceVertices: head.children[0].geometry.attributes.position.count,
     };
@@ -142,6 +147,9 @@ test('the idle hawk scans the mountain, blinks, and raises its beak', async ({ p
   expect(pose.reopened).toBe(1);
   expect(pose.raisedPitch).toBeLessThan(pose.restingPitch - .2);
   expect(pose.loweredPitch).toBeCloseTo(pose.restingPitch, 1);
+  expect(pose.restingJaw).toBe(0);
+  expect(pose.openJaw).toBeGreaterThan(.4);
+  expect(pose.closedJaw).toBe(0);
   expect(pose.startAngle).toBeCloseTo(200);
   expect(pose.minAngle).toBeCloseTo(170, 1);
   expect(pose.maxAngle).toBeCloseTo(220, 1);
