@@ -270,13 +270,6 @@ h1 em {
 h1 em span {
   color: var(--lime);
 }
-.intro p {
-  margin: 22px 0 0;
-  color: #f1f1df;
-  font-size: 14px;
-  line-height: 1.47;
-  letter-spacing: 0.01em;
-}
 .stats {
   position: absolute;
   right: 43px;
@@ -702,11 +695,6 @@ dialog p {
   .intro h1 {
     font-size: 56px;
     margin-top: 12px;
-  }
-  .intro p {
-    font-size: 11px;
-    margin-top: 11px;
-    max-width: 145px;
   }
   .stats {
     right: 22px;
