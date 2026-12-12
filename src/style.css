@@ -354,26 +354,16 @@ h2 {
 }
 .marker {
   position: absolute;
-  color: #e1fc8d;
-  transform: translate(-50%, -100%);
-  font: 9px var(--mono);
-  letter-spacing: 0.04em;
-  text-align: center;
-  filter: drop-shadow(0 1px 2px #162215);
-}
-.marker i {
-  display: block;
   width: 6px;
   height: 6px;
-  margin: 3px auto 0;
-  transform: rotate(45deg);
+  color: #e1fc8d;
+  transform: translate(-50%, -100%) rotate(45deg);
   border: 1px solid currentColor;
   background: #233116ab;
+  filter: drop-shadow(0 1px 2px #162215);
 }
 .marker.hot {
   color: #fff6bb;
-}
-.marker.hot i {
   background: currentColor;
 }
 .reticle {

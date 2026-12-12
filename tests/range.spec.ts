@@ -3,8 +3,9 @@ import { expect, test } from '@playwright/test';
 test('aim, launch, toss, miss and restock the range', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const target = page.locator('.marker').filter({ hasText: 'G-02' });
+  const target = page.locator('.marker[data-goat="2"]');
   await expect(target).toBeVisible();
+  await expect(target).toBeEmpty();
   const box = (await target.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
   await expect(page.locator('#target-label')).toContainText('G-02');
@@ -42,7 +43,7 @@ test.describe('touchscreen', () => {
 
   test('tap to aim without firing, then launch from the controls', async ({ page }) => {
     await page.goto('/');
-    const target = page.locator('.marker').filter({ hasText: 'G-05' });
+    const target = page.locator('.marker[data-goat="5"]');
     await expect(target).toBeVisible();
     const box = (await target.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 6);

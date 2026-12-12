@@ -66,7 +66,7 @@ function game() {
   type Goat = ReturnType<typeof goat> & { angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean; marker: HTMLDivElement; shade: T.Mesh; };
   const goats: Goat[] = starts.map(([angle, radius], index) => {
     const model = goat(), shade = shadow(), marker = document.createElement('div');
-    marker.className = 'marker'; marker.innerHTML = `G-${pad(index + 1)}<i></i>`;
+    marker.className = 'marker'; marker.dataset.goat = String(index + 1);
     markers.append(marker); scene.add(model.group, shade);
     return { ...model, angle, radius, index, marker, shade, speed: (.047 + rng() * .029) * (index % 2 ? 1 : -1), offset: rng() * 6.28, alive: true };
   });
