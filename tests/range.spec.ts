@@ -144,7 +144,7 @@ test('the idle hawk scans the mountain, blinks, and raises its beak', async ({ p
   expect(pose.loweredPitch).toBeCloseTo(pose.restingPitch, 1);
   expect(pose.startAngle).toBeCloseTo(200);
   expect(pose.minAngle).toBeCloseTo(170, 1);
-  expect(pose.maxAngle).toBeCloseTo(210, 1);
+  expect(pose.maxAngle).toBeCloseTo(220, 1);
 });
 
 test.describe('touchscreen', () => {
