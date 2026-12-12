@@ -8,7 +8,7 @@ const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), s
 const markers = el('markers'), launchButton = el<HTMLButtonElement>('launch'), dialog = el<HTMLDialogElement>('help-dialog');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
-const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance');
+const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
 let audio: AudioContext | undefined;
 let muted = true;
 
@@ -61,7 +61,7 @@ function game() {
   const outboundAxis = new T.Vector3(), home = new T.Vector3(), homeward = new T.Vector3();
   const aimPoint = new T.Vector3(), worldUp = new T.Vector3(0, 1, 0);
   let width = 1, viewHeight = 1, azimuth = .22, elevation = .245, wantedAzimuth = azimuth, wantedElevation = elevation;
-  let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, toastUntil = 0;
+  let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, totalPoints = 0, toastUntil = 0;
   let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'return' = 'ready';
   let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, returning = false;
   const launchVelocity = 112, returnVelocity = 132, maxFlightTime = 2.8, launchOffset = 18;
@@ -140,12 +140,12 @@ function game() {
   new ResizeObserver(resize).observe(viewport); resize();
 
   function reset(initial = false) {
-    current = 0; shots = 0; tosses = 0; grabbed = undefined; locked = undefined; returning = false;
+    current = 0; shots = 0; tosses = 0; totalPoints = 0; grabbed = undefined; locked = undefined; returning = false;
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; bird.group.visible = false; streak.visible = false;
     goats.forEach(g => { g.alive = true; g.group.visible = true; g.angle = starts[g.index][0]; g.group.rotation.set(0, 0, 0); });
-    tossesLabel.textContent = shotsLabel.textContent = '00';
+    tossesLabel.textContent = shotsLabel.textContent = '00'; totalScore.textContent = '0';
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
     scoreReveal.hide();
     wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
@@ -354,6 +354,8 @@ function game() {
       const ground = height(p.x, p.z);
       if (p.y <= ground + .45 && velocity.y < 0) {
         const points = fallPoints(ground);
+        totalPoints += points;
+        totalScore.textContent = totalPoints.toLocaleString('en-US');
         landedScore.textContent = String(points);
         scoreDistance.textContent = `${(points / pointsPerMeter).toFixed(1)} M FALL`;
         scoreReveal.show(points, theoreticalMaximum);

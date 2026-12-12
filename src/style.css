@@ -352,6 +352,21 @@ h2 {
   font-size: 11px;
   color: #a6af9d;
 }
+.score-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-top: 1px solid #d8ecab25;
+  padding: 7px 12px;
+  color: #b0bbab;
+  font-size: 9px;
+}
+.score-total strong {
+  color: var(--lime);
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 .ready {
   border-top: 1px solid #d8ecab25;
   padding: 10px 12px;
@@ -784,7 +799,14 @@ dialog p {
     width: 137px;
   }
   .score-reveal {
-    top: 144px;
+    top: 171px;
+  }
+  .score-total {
+    padding: 5px 7px;
+    font-size: 8px;
+  }
+  .score-total strong {
+    font-size: 13px;
   }
   .toss-score {
     width: 112px;
