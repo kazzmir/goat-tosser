@@ -40,9 +40,15 @@ const ice = new T.Color('#abb9b1');
 
 const count = 73, step = 2.55;
 const cells: T.Vector3[][][] = [];
+export const terrainWidthScale = 1.20;
+const terrainHeightScale = 1.25;
+
+export function height(x: number, z: number) {
+  return localHeight(x / terrainWidthScale, z / terrainWidthScale) * terrainHeightScale;
+}
 
 // The same triangles drive rendering, hoof placement and terrain collisions.
-export function height(x: number, z: number) {
+function localHeight(x: number, z: number) {
   const u = Math.floor(x / step + count / 2), v = Math.floor(z / step + count / 2);
   for (let j = Math.max(0, v - 1); j < Math.min(count, v + 2); j++) {
     for (let i = Math.max(0, u - 1); i < Math.min(count, u + 2); i++) {
@@ -114,13 +120,13 @@ const flat = (color: string) => new T.MeshStandardMaterial({ color, flatShading:
 const foliageMat = flat('#ffffff');
 const transform = new T.Object3D();
 
-function scatter(scene: T.Scene) {
+function scatter(scene: T.Group) {
   const rng = random(87);
   const trees: { x: number; y: number; z: number; s: number; angle: number; color: T.Color }[] = [];
   for (let i = 0; i < 2300; i++) {
     const a = rng() * Math.PI * 2, r = 24 + rng() * 57;
-    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = height(x, z);
-    const sl = Math.hypot(height(x + 1, z) - y, height(x, z + 1) - y);
+    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = localHeight(x, z);
+    const sl = Math.hypot(localHeight(x + 1, z) - y, localHeight(x, z + 1) - y);
     const patch = .5 + .5 * Math.sin(x * .162 + Math.cos(z * .195) * 2.4) * Math.cos(z * .125);
     if (y > 15 || sl > .85 || rng() > patch ** 2 * .66 || (r < 31 && y > 8) || r > 72 + rng() * 4) continue;
     const s = .65 + rng() ** 1.4 * 1.2;
@@ -149,7 +155,7 @@ function scatter(scene: T.Scene) {
   const rocks = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), flat('#ffffff'), 220);
   for (let i = 0; i < rocks.count; i++) {
     const a = rng() * Math.PI * 2, r = 5 + rng() * 73;
-    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = height(x, z);
+    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = localHeight(x, z);
     const s = .13 + rng() ** 3 * .84;
     transform.position.set(x, y - .30 * s, z);
     transform.rotation.set(rng(), rng() * 6, rng());
@@ -162,14 +168,17 @@ function scatter(scene: T.Scene) {
 }
 
 export function landscape(scene: T.Scene) {
-  scene.fog = new T.FogExp2('#a3aa8e', .0029);
+  scene.fog = new T.FogExp2('#a3aa8e', .0025);
   const hemi = new T.HemisphereLight('#e6f2e5', '#535849', 2.05);
   const sun = new T.DirectionalLight('#ffe2aa', 2.5);
   sun.position.set(-47, 67, 34);
   const rim = new T.DirectionalLight('#b8d7cf', .65);
   rim.position.set(40, 28, -46);
-  scene.add(hemi, sun, rim, mountain());
-  scatter(scene);
+  const terrain = new T.Group();
+  terrain.scale.set(terrainWidthScale, terrainHeightScale, terrainWidthScale);
+  terrain.add(mountain());
+  scatter(terrain);
+  scene.add(hemi, sun, rim, terrain);
 }
 
 const white = flat('#f3e6ce'), light = flat('#fff5e0'), muzzle = flat('#a9a28f');
@@ -204,7 +213,7 @@ export function goat() {
       group.add(leg); legs.push(leg);
     }
   }
-  group.scale.setScalar(1.18);
+  group.scale.setScalar(1.30);
   return { group, legs };
 }
 

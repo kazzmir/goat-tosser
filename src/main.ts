@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { goat, hawk, height, landscape, random, shadow } from './world';
+import { goat, hawk, height, landscape, random, shadow, terrainWidthScale } from './world';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -60,7 +60,8 @@ function game() {
   let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, toastUntil = 0;
   let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'cooldown' = 'ready';
   let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined;
-  const launchVelocity = 104;
+  const launchVelocity = 112, maxFlightTime = 2.45, launchOffset = 18;
+  const maxAimDistance = launchOffset + launchVelocity * maxFlightTime;
   const pad = (n: number) => String(n).padStart(2, '0');
   const starts = [[-.82, 38], [-.44, 22], [-.44, 46], [.08, 29], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
   type Goat = ReturnType<typeof goat> & { angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean; marker: HTMLDivElement; shade: T.Mesh; };
@@ -120,7 +121,7 @@ function game() {
   function resize() {
     width = viewport.clientWidth; viewHeight = Math.max(1, viewport.clientHeight);
     camera.aspect = Math.max(.25, width / viewHeight);
-    camera.fov = camera.aspect < 1 ? 53 : 43;
+    camera.fov = camera.aspect < 1 ? 44 : 34;
     camera.updateProjectionMatrix(); renderer.setSize(width, viewHeight, false);
   }
   new ResizeObserver(resize).observe(viewport); resize();
@@ -187,7 +188,7 @@ function game() {
 
   function goatPoint(g: Goat, elapsed: number, out: T.Vector3) {
     const a = g.angle + g.speed * elapsed;
-    const radius = g.radius + 2.1 * Math.sin((current + elapsed) * .34 + g.offset);
+    const radius = terrainWidthScale * (g.radius + 2.1 * Math.sin((current + elapsed) * .34 + g.offset));
     const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
     return out.set(x, height(x, z), z);
   }
@@ -228,7 +229,7 @@ function game() {
     ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
     const origin = bird.group.position;
     camera.getWorldDirection(forward); right.crossVectors(forward, worldUp).normalize(); up.crossVectors(right, forward).normalize();
-    origin.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 18).addScaledVector(up, -3).addScaledVector(right, 2.8);
+    origin.copy(ray.ray.origin).addScaledVector(ray.ray.direction, launchOffset).addScaledVector(up, -3).addScaledVector(right, 2.8);
     if (locked) {
       let travel = locked.group.position.distanceTo(origin) / launchVelocity;
       for (let i = 0; i < 3; i++) {
@@ -236,8 +237,8 @@ function game() {
         travel = aimPoint.distanceTo(origin) / launchVelocity;
       }
     } else {
-      ray.ray.at(170, aimPoint);
-      for (let t = 18; t <= 170; t += .6) {
+      ray.ray.at(maxAimDistance, aimPoint);
+      for (let t = launchOffset; t <= maxAimDistance; t += .6) {
         ray.ray.at(t, v);
         if (v.y <= height(v.x, v.z)) { aimPoint.copy(v); break; }
       }
@@ -269,7 +270,7 @@ function game() {
         setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('grab');
         return;
       }
-      if (pos.y <= height(pos.x, pos.z) + .12 || elapsed > 2.05) {
+      if (pos.y <= height(pos.x, pos.z) + .12 || elapsed > maxFlightTime) {
         bird.group.visible = false; streak.visible = false;
         setPhase('cooldown', 'RECALLING HAWK'); notify('MISSED · TRY ANOTHER ANGLE'); cue('miss');
       }
@@ -307,9 +308,9 @@ function game() {
     const dt = Math.min(.036, Math.max(0, (time - last) / 1000)); last = time; current += dt;
     const damp = 1 - Math.exp(-14 * dt);
     azimuth += (wantedAzimuth - azimuth) * damp; elevation += (wantedElevation - elevation) * damp;
-    const distance = camera.aspect < 1 ? 155 : 119;
-    camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * distance, 16 + Math.sin(elevation) * distance, Math.cos(azimuth) * Math.cos(elevation) * distance);
-    camera.lookAt(0, camera.aspect < 1 ? 22 : 17, 0); camera.updateMatrixWorld();
+    const distance = camera.aspect < 1 ? 195 : 153;
+    camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * distance, 23 + Math.sin(elevation) * distance, Math.cos(azimuth) * Math.cos(elevation) * distance);
+    camera.lookAt(0, camera.aspect < 1 ? 29 : 25, 0); camera.updateMatrixWorld();
     bearing.textContent = `${String((Math.round(T.MathUtils.radToDeg(azimuth)) % 360 + 360) % 360).padStart(3, '0')}°`;
     for (const g of goats) {
       if (!g.alive || g === grabbed) continue;
