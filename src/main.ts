@@ -62,7 +62,6 @@ function game() {
   portraitKey.position.set(-5, 8, 4);
   portraitRim.position.set(4, 3, -12);
   portrait.add(idleHawk.group, new T.HemisphereLight('#f1e6d5', '#756b57', 1.65), portraitKey, portraitRim);
-  idleHawk.group.rotation.y = -1.09;
   const rng = random(84), fxRng = random(702);
   const ray = new T.Raycaster(), aim = new T.Vector2(.5, .52);
   const target = new T.Vector3(), v = new T.Vector3(), probe = new T.Vector3();

@@ -174,6 +174,9 @@ function eyes(head: T.Group) {
 
 export function createIdleHawk() {
   const group = new T.Group(), head = new T.Group();
+  // The portrait camera looks along -Z; a yaw of 180° faces the range.
+  group.rotation.y = T.MathUtils.degToRad(190);
+  head.rotation.order = 'YXZ';
   head.name = 'head';
   group.add(head);
   plumage(group, new T.Vector3(0, -.93, -.21), new T.Vector3(.63, 1.04, .65), true);
@@ -202,10 +205,11 @@ export function createIdleHawk() {
     const look = lookAge > 0 && lookAge < 1.65 ? Math.sin(Math.PI * lookAge / 1.65) ** 2 : 0;
     if (lookAge >= 1.65) nextLook = time + 4.5 + 3.5 * rng();
     head.rotation.x = -.035 - .27 * look + .014 * Math.sin(time * 2.15);
-    head.rotation.y = .027 * Math.sin(time * 1.4) + .07 * look;
+    head.rotation.y = T.MathUtils.degToRad(20) * Math.sin(time * .28 + Math.PI / 6);
     head.rotation.z = .018 * Math.sin(time * 1.65);
     head.position.y = .013 * Math.sin(time * 2.6);
   }
 
+  update(0);
   return { group, update };
 }
