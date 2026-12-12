@@ -78,7 +78,6 @@ button:disabled {
   letter-spacing: 0.13em;
   margin-top: 4px;
 }
-.top-location,
 .top-actions,
 .eyebrow,
 .stats,
@@ -91,15 +90,6 @@ button:disabled {
   font-family: var(--mono);
   letter-spacing: 0.07em;
 }
-.top-location {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11px;
-  color: #c5cdbb;
-  white-space: nowrap;
-}
-.top-location span,
 .eyebrow span,
 .telemetry div span,
 .ready span {
@@ -109,11 +99,6 @@ button:disabled {
   background: var(--lime);
   margin-right: 8px;
   box-shadow: 0 0 12px #d4f85566;
-}
-.top-location b {
-  font-weight: 400;
-  color: #69776b;
-  margin: 0 8px;
 }
 .top-actions {
   display: flex;
@@ -771,9 +756,6 @@ dialog p {
   .controls-label {
     display: none;
   }
-  .top-location {
-    font-size: 9px;
-  }
   .range {
     min-height: 500px;
   }
@@ -781,9 +763,6 @@ dialog p {
 @media (max-width: 550px) {
   .topbar {
     height: 59px;
-  }
-  .top-location {
-    display: none;
   }
   .intro {
     left: 22px;
