@@ -1,0 +1,341 @@
+import * as T from 'three';
+import { goat, hawk, height, landscape, random, shadow } from './world';
+import './style.css';
+
+const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
+const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), status = el('status');
+const markers = el('markers'), launchButton = el<HTMLButtonElement>('launch'), dialog = el<HTMLDialogElement>('help-dialog');
+const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
+const sound = el<HTMLButtonElement>('sound');
+let audio: AudioContext | undefined;
+let muted = true;
+
+function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
+  if (muted || !audio || audio.state !== 'running') return;
+  const osc = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime;
+  const [from, to, length] = { launch: [380, 125, .25], grab: [610, 940, .12], land: [116, 27, .32], miss: [160, 55, .20] }[kind];
+  osc.type = kind === 'land' ? 'sawtooth' : 'triangle';
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + length);
+  volume.gain.setValueAtTime(.0001, t);
+  volume.gain.exponentialRampToValueAtTime(.11, t + .025);
+  volume.gain.exponentialRampToValueAtTime(.0001, t + length);
+  osc.connect(volume).connect(audio.destination); osc.start(t); osc.stop(t + length + .01);
+}
+
+sound.addEventListener('click', () => {
+  muted = !muted;
+  if (!muted) { audio ??= new AudioContext(); void audio.resume().catch(() => {}); }
+  sound.setAttribute('aria-pressed', String(!muted));
+  sound.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound');
+  sound.querySelector('span')!.textContent = muted ? 'SOUND OFF' : 'SOUND ON';
+  el('sound-waves').setAttribute('d', muted ? 'm16 10 4 4m0-4-4 4' : 'M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12');
+});
+el('help').addEventListener('click', () => dialog.showModal());
+el('close-help').addEventListener('click', () => dialog.close());
+
+function game() {
+  let renderer: T.WebGLRenderer;
+  try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch {
+    el('error').hidden = false; reticle.hidden = true;
+    [launchButton, el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
+    status.querySelector('b')!.textContent = 'RANGE OFFLINE';
+    return;
+  }
+  const scene = new T.Scene(); landscape(scene);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  viewport.append(renderer.domElement);
+  const camera = new T.PerspectiveCamera(41, 1, .25, 355);
+  const bird = hawk(); scene.add(bird.group);
+  const rng = random(84), fxRng = random(702);
+  const ray = new T.Raycaster(), aim = new T.Vector2(.5, .52);
+  const target = new T.Vector3(), v = new T.Vector3(), probe = new T.Vector3();
+  const forward = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3();
+  const direction = new T.Vector3(), previous = new T.Vector3(), velocity = new T.Vector3();
+  const aimPoint = new T.Vector3(), worldUp = new T.Vector3(0, 1, 0);
+  let width = 1, viewHeight = 1, azimuth = .22, elevation = .245, wantedAzimuth = azimuth, wantedElevation = elevation;
+  let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, toastUntil = 0;
+  let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'cooldown' = 'ready';
+  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined;
+  const launchVelocity = 104;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const starts = [[-.82, 38], [-.44, 22], [-.30, 44], [.19, 31], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
+  type Goat = ReturnType<typeof goat> & { angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean; marker: HTMLDivElement; shade: T.Mesh; };
+  const goats: Goat[] = starts.map(([angle, radius], index) => {
+    const model = goat(), shade = shadow(), marker = document.createElement('div');
+    marker.className = 'marker'; marker.innerHTML = `G-${pad(index + 1)}<i></i>`;
+    markers.append(marker); scene.add(model.group, shade);
+    return { ...model, angle, radius, index, marker, shade, speed: (.047 + rng() * .029) * (index % 2 ? 1 : -1), offset: rng() * 6.28, alive: true };
+  });
+
+  const spray = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: .75, flatShading: true }), 84);
+  spray.frustumCulled = false;
+  spray.count = 0;
+  scene.add(spray);
+  const gibColors = ['#a6232d', '#7d161e', '#d33936', '#ee7357', '#c65351', '#bb7a6a'].map(c => new T.Color(c));
+  const dummy = new T.Object3D();
+  const bits: { p: T.Vector3; v: T.Vector3; size: number; spin: number; long: number }[] = [];
+  const splatGeo = new T.CircleGeometry(1, 10);
+  const stainMat = new T.MeshBasicMaterial({ color: '#7e2427', transparent: true, opacity: .83, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const stains: T.Mesh[] = [];
+  const streak = new T.Mesh(new T.CylinderGeometry(.09, .016, 1, 5), new T.MeshBasicMaterial({ color: '#f2edbb', transparent: true, opacity: .68, depthWrite: false }));
+  scene.add(streak);
+
+  function setPhase(next: typeof phase, text: string) {
+    phase = next; phaseStart = current;
+    status.querySelector('b')!.textContent = text;
+    status.classList.toggle('busy', phase !== 'ready');
+    launchButton.disabled = phase !== 'ready' || tosses === goats.length;
+  }
+
+  function notify(text: string) {
+    toast.textContent = text; toast.classList.add('show'); toastUntil = current + 2;
+  }
+
+  function spawnBurst(point: T.Vector3) {
+    bits.length = 0; spray.count = 84;
+    for (let i = 0; i < spray.count; i++) {
+      const a = fxRng() * 6.28, strength = 1.8 + fxRng() * 10;
+      const p = point.clone().add(new T.Vector3(Math.sin(a) * .29, .33 + fxRng() * .39, Math.cos(a) * .29));
+      const v = new T.Vector3(Math.sin(a) * strength, 2 + fxRng() * 12, Math.cos(a) * strength);
+      bits.push({ p, v, size: i < 18 ? .21 + fxRng() * .38 : .06 + fxRng() * .15, spin: fxRng() * 14, long: i < 18 ? 1.8 + fxRng() * 1.3 : 1 });
+      spray.setColorAt(i, gibColors[i % gibColors.length]);
+    }
+    if (spray.instanceColor) spray.instanceColor.needsUpdate = true;
+    for (let i = 0; i < 12; i++) {
+      const x = point.x + (fxRng() - .5) * 5.4, z = point.z + (fxRng() - .5) * 5.4;
+      const stain = new T.Mesh(splatGeo, stainMat);
+      const y = height(x, z), gradient = new T.Vector3(y - height(x + .25, z), .25, y - height(x, z + .25));
+      stain.position.set(x, y + .09, z);
+      stain.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), gradient.normalize());
+      const s = i === 0 ? 1.6 : .14 + fxRng() * .69;
+      stain.scale.set(s, s * .64, 1);
+      stains.push(stain); scene.add(stain);
+    }
+  }
+
+  function resize() {
+    width = viewport.clientWidth; viewHeight = Math.max(1, viewport.clientHeight);
+    camera.aspect = Math.max(.25, width / viewHeight);
+    camera.fov = camera.aspect < 1 ? 53 : 41;
+    camera.updateProjectionMatrix(); renderer.setSize(width, viewHeight, false);
+  }
+  new ResizeObserver(resize).observe(viewport); resize();
+
+  function reset(initial = false) {
+    current = 0; shots = 0; tosses = 0; grabbed = undefined; locked = undefined;
+    toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
+    for (const stain of stains) scene.remove(stain);
+    stains.length = 0; bird.group.visible = false; streak.visible = false;
+    goats.forEach(g => { g.alive = true; g.group.visible = true; g.angle = starts[g.index][0]; g.group.rotation.set(0, 0, 0); });
+    tossesLabel.textContent = shotsLabel.textContent = '00';
+    wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
+    aim.set(.5, .52); usePointerAim = false;
+    setPhase('ready', 'HAWK READY');
+    if (!initial) notify('RANGE RESTOCKED');
+  }
+  el('reset').addEventListener('click', () => reset());
+
+  function pointer(e: PointerEvent) {
+    const box = viewport.getBoundingClientRect();
+    aim.set(T.MathUtils.clamp((e.clientX - box.left) / width, 0, 1), T.MathUtils.clamp((e.clientY - box.top) / viewHeight, 0, 1));
+    usePointerAim = true;
+  }
+  let drag: { id: number; x: number; y: number; az: number; elev: number; moved: boolean } | undefined;
+  viewport.addEventListener('pointerenter', e => { hovered = true; if (!drag) pointer(e); });
+  viewport.addEventListener('pointerleave', () => { hovered = false; });
+  viewport.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || drag) return;
+    pointer(e); viewport.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, az: wantedAzimuth, elev: wantedElevation, moved: false };
+  });
+  viewport.addEventListener('pointermove', e => {
+    if (!e.isPrimary) return;
+    if (!drag) { pointer(e); return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 5) drag.moved = true;
+    if (drag.moved) {
+      viewport.classList.add('dragging');
+      wantedAzimuth = drag.az - dx * .006;
+      wantedElevation = T.MathUtils.clamp(drag.elev + dy * .004, .07, .7);
+      usePointerAim = false;
+    }
+  });
+  function endDrag(e: PointerEvent, cancelled = false) {
+    if (drag?.id !== e.pointerId) return;
+    if (!cancelled && !drag.moved) { pointer(e); if (e.pointerType !== 'touch') launch(); }
+    drag = undefined; viewport.classList.remove('dragging');
+  }
+  viewport.addEventListener('pointerup', e => endDrag(e));
+  viewport.addEventListener('pointercancel', e => endDrag(e, true));
+  viewport.addEventListener('lostpointercapture', e => endDrag(e, true));
+  function orbit(angle: number) { wantedAzimuth += angle; usePointerAim = false; }
+  el('orbit-left').addEventListener('click', () => orbit(-.29));
+  el('orbit-right').addEventListener('click', () => orbit(.29));
+  launchButton.addEventListener('click', launch);
+  window.addEventListener('keydown', e => {
+    if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('button, a'))) { e.preventDefault(); launch(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); orbit(e.key === 'ArrowLeft' ? -.12 : .12); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault(); usePointerAim = false; wantedElevation = T.MathUtils.clamp(wantedElevation + (e.key === 'ArrowUp' ? .075 : -.075), .07, .7);
+    }
+  });
+
+  function goatPoint(g: Goat, elapsed: number, out: T.Vector3) {
+    const a = g.angle + g.speed * elapsed;
+    const radius = g.radius + 2.1 * Math.sin((current + elapsed) * .34 + g.offset);
+    const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
+    return out.set(x, height(x, z), z);
+  }
+
+  function visible(point: T.Vector3) {
+    const distance = camera.position.distanceTo(point);
+    for (let t = 2; t < distance - 2.2; t += 2.25) {
+      probe.copy(camera.position).lerp(point, t / distance);
+      if (probe.y < height(probe.x, probe.z) + .10) return false;
+    }
+    return true;
+  }
+
+  function selectTarget() {
+    const ax = usePointerAim ? aim.x : .5, ay = usePointerAim ? aim.y : .52;
+    const px = ax * width, py = ay * viewHeight;
+    let best = 34; locked = undefined;
+    for (const g of goats) {
+      g.marker.hidden = true; g.marker.classList.remove('hot');
+      if (!g.alive || g === grabbed) continue;
+      v.copy(g.group.position).y += 1.27;
+      if (!visible(v)) continue;
+      target.copy(v).project(camera);
+      if (target.z > 1 || target.z < -1 || Math.abs(target.x) > .97 || Math.abs(target.y) > .94) continue;
+      const gx = (target.x * .5 + .5) * width, gy = (.5 - target.y * .5) * viewHeight;
+      g.marker.hidden = false;
+      g.marker.style.left = `${gx}px`; g.marker.style.top = `${gy - 12}px`;
+      const distance = Math.min(Math.hypot(gx - px, gy - py), Math.hypot(gx - px, gy - 16 - py));
+      if (distance < best) { best = distance; locked = g; }
+    }
+    if (locked) locked.marker.classList.add('hot');
+    return { ax, ay, px, py };
+  }
+
+  function launch() {
+    if (phase !== 'ready' || tosses === goats.length || dialog.open) return;
+    const { ax, ay } = selectTarget();
+    ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
+    const origin = bird.group.position;
+    camera.getWorldDirection(forward); right.crossVectors(forward, worldUp).normalize(); up.crossVectors(right, forward).normalize();
+    origin.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 18).addScaledVector(up, -3).addScaledVector(right, 2.8);
+    if (locked) {
+      let travel = locked.group.position.distanceTo(origin) / launchVelocity;
+      for (let i = 0; i < 3; i++) {
+        goatPoint(locked, travel, aimPoint).y += 1.12;
+        travel = aimPoint.distanceTo(origin) / launchVelocity;
+      }
+    } else {
+      ray.ray.at(170, aimPoint);
+      for (let t = 18; t <= 170; t += .6) {
+        ray.ray.at(t, v);
+        if (v.y <= height(v.x, v.z)) { aimPoint.copy(v); break; }
+      }
+    }
+    direction.subVectors(aimPoint, origin).normalize();
+    bird.group.lookAt(v.copy(origin).add(direction));
+    bird.group.visible = true;
+    shots++; shotsLabel.textContent = pad(shots);
+    cue('launch'); setPhase('flight', 'HAWK IN FLIGHT');
+  }
+
+  const segment = new T.Line3();
+  function updateFlight(dt: number) {
+    const pos = bird.group.position, elapsed = current - phaseStart;
+    bird.wingPivots.forEach((wing, i) => { wing.rotation.z = Math.sin(current * (phase === 'lift' ? 19 : 14)) * (i === 0 ? 1 : -1) * .25; });
+    streak.visible = phase === 'flight';
+    if (phase === 'flight') {
+      previous.copy(pos); pos.addScaledVector(direction, dt * launchVelocity);
+      segment.set(previous, pos);
+      streak.scale.y = Math.min(5.8, elapsed * launchVelocity);
+      streak.position.copy(pos).addScaledVector(direction, -streak.scale.y * .66); streak.quaternion.setFromUnitVectors(worldUp, direction);
+      for (const g of goats) {
+        if (!g.alive) continue;
+        target.copy(g.group.position).y += 1.12;
+        segment.closestPointToPoint(target, true, v);
+        if (v.distanceToSquared(target) > 1.95 ** 2) continue;
+        grabbed = g; g.shade.visible = false;
+        pos.copy(g.group.position).y += 2.38;
+        setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('grab');
+        return;
+      }
+      if (pos.y <= height(pos.x, pos.z) + .12 || elapsed > 2.05) {
+        bird.group.visible = false; streak.visible = false;
+        setPhase('cooldown', 'RECALLING HAWK'); notify('MISSED · TRY ANOTHER ANGLE'); cue('miss');
+      }
+    } else if (phase === 'lift' && grabbed) {
+      pos.y += dt * (13 + elapsed * 8);
+      pos.addScaledVector(direction, dt * 7);
+      bird.group.lookAt(v.copy(pos).addScaledVector(direction, 1).addScaledVector(worldUp, .6));
+      grabbed.group.position.copy(pos).y -= 2.1;
+      grabbed.group.rotation.x = Math.sin(elapsed * 12) * .24;
+      if (elapsed > .49) {
+        v.set(pos.x, 0, pos.z).normalize();
+        velocity.copy(v).multiplyScalar(12.5); velocity.y = 12.8;
+        setPhase('fall', 'GOAT AIRBORNE');
+      }
+    } else if (phase === 'fall' && grabbed) {
+      pos.addScaledVector(direction, dt * 25); pos.y += dt * 15;
+      const model = grabbed.group, p = model.position;
+      p.addScaledVector(velocity, dt); velocity.y -= 25 * dt;
+      model.rotation.x += dt * 5.6; model.rotation.z += dt * 3.1; model.rotation.y += dt * 1.7;
+      if (p.y <= height(p.x, p.z) + .45 && velocity.y < 0) {
+        p.y = height(p.x, p.z); spawnBurst(p);
+        grabbed.alive = false; model.visible = false; grabbed = undefined;
+        bird.group.visible = false; tosses++; tossesLabel.textContent = pad(tosses); cue('land');
+        setPhase('cooldown', tosses === goats.length ? 'RANGE CLEARED' : 'RECALLING HAWK');
+        notify(tosses === goats.length ? 'RANGE CLEARED · 8 / 8' : 'DIRECT HIT · GOAT TOSSED');
+      }
+    } else if (phase === 'cooldown' && elapsed > .55) {
+      setPhase('ready', tosses === goats.length ? 'RANGE CLEARED' : 'HAWK READY');
+    }
+  }
+
+  reset(true);
+  let last = performance.now();
+  renderer.setAnimationLoop(time => {
+    const dt = Math.min(.036, Math.max(0, (time - last) / 1000)); last = time; current += dt;
+    const damp = 1 - Math.exp(-14 * dt);
+    azimuth += (wantedAzimuth - azimuth) * damp; elevation += (wantedElevation - elevation) * damp;
+    const distance = camera.aspect < 1 ? 155 : 119;
+    camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * distance, 16 + Math.sin(elevation) * distance, Math.cos(azimuth) * Math.cos(elevation) * distance);
+    camera.lookAt(0, camera.aspect < 1 ? 17 : 14, 0); camera.updateMatrixWorld();
+    bearing.textContent = `${String((Math.round(T.MathUtils.radToDeg(azimuth)) % 360 + 360) % 360).padStart(3, '0')}°`;
+    for (const g of goats) {
+      if (!g.alive || g === grabbed) continue;
+      g.angle += dt * g.speed;
+      goatPoint(g, 0, g.group.position);
+      g.group.rotation.y = Math.atan2(Math.cos(g.angle) * g.speed, -Math.sin(g.angle) * g.speed);
+      g.shade.visible = true; g.shade.position.copy(g.group.position).y += .075;
+      g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * .33; });
+    }
+    updateFlight(dt);
+    bits.forEach((bit, i) => {
+      bit.p.addScaledVector(bit.v, dt); bit.v.y -= 21 * dt;
+      const ground = height(bit.p.x, bit.p.z) + .085;
+      if (bit.p.y < ground) { bit.p.y = ground; bit.v.y = Math.max(0, -.21 * bit.v.y - .43); bit.v.x *= .79; bit.v.z *= .79; }
+      dummy.position.copy(bit.p); dummy.rotation.set(bit.spin + bit.p.x * .5, bit.spin, bit.p.z * .5);
+      dummy.scale.set(bit.size * bit.long, bit.size, bit.size * .78); dummy.updateMatrix(); spray.setMatrixAt(i, dummy.matrix);
+    });
+    if (bits.length) spray.instanceMatrix.needsUpdate = true;
+    const { px, py } = selectTarget();
+    reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
+    reticle.style.visibility = drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
+    reticle.classList.toggle('locked', Boolean(locked));
+    targetLabel.textContent = locked && phase === 'ready' ? `G-${pad(locked.index + 1)} · IN RANGE` : '';
+    if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
+    renderer.render(scene, camera);
+  });
+}
+
+game();

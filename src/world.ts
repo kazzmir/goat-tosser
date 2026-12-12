@@ -1,0 +1,210 @@
+import * as T from 'three';
+
+export function random(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = seed + 0x6D2B79F5 | 0;
+    let n = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    n = n + Math.imul(n ^ n >>> 7, 61 | n) ^ n;
+    return ((n ^ n >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+const peaks = [
+  [-7, -6, 53, 48, 47], [15, -9, 40, 43, 43], [-23, -13, 30, 34, 39],
+  [29, -3, 25, 34, 37], [-30, 8, 19, 31, 31], [7, 20, 24, 42, 32],
+];
+
+export function height(x: number, z: number) {
+  const r = Math.hypot(x, z);
+  let hill = 0;
+  for (const [px, pz, h, sx, sz] of peaks) {
+    const dx = (x - px) / sx, dz = (z - pz) / sz;
+    const a = Math.atan2(dz, dx);
+    const ridges = 1 + .10 * Math.cos(a * 3 + px) + .12 * Math.sin(a * 5 + pz) + .065 * Math.cos(a * 9);
+    hill = Math.max(hill, h * Math.max(0, 1 - Math.hypot(dx, dz) * ridges) ** 1.26);
+  }
+  const detail = Math.sin(x * .24 + z * .35) * Math.cos(z * .22 - x * .19) * 2.1
+    + Math.sin(x * .64 - z * .51) * Math.cos(z * .61 + x * .41) * .48;
+  const envelope = T.MathUtils.smoothstep(83 - r, 0, 52);
+  return hill + detail * envelope + (1.4 * Math.cos(x * .075 - z * .12) + 1.1) * envelope - 1.5;
+}
+
+const rock = new T.Color('#706b5c');
+const rockShade = new T.Color('#4d5147');
+const grass = new T.Color('#586741');
+const meadow = new T.Color('#849061');
+const foot = new T.Color('#465849');
+const snow = new T.Color('#e1e5ce');
+const ice = new T.Color('#abb9b1');
+
+function mountain() {
+  const rng = random(2190), grid: T.Vector3[][] = [], positions: number[] = [], colors: number[] = [];
+  const count = 73, step = 2.55;
+  for (let j = 0; j <= count; j++) {
+    grid[j] = [];
+    for (let i = 0; i <= count; i++) {
+      const x = (i - count / 2) * step + (rng() - .5) * 1.7;
+      const z = (j - count / 2) * step + (rng() - .5) * 1.7;
+      grid[j][i] = new T.Vector3(x, height(x, z), z);
+    }
+  }
+  const ab = new T.Vector3(), ac = new T.Vector3(), normal = new T.Vector3();
+  function triangle(a: T.Vector3, b: T.Vector3, c: T.Vector3) {
+    const x = (a.x + b.x + c.x) / 3, y = (a.y + b.y + c.y) / 3, z = (a.z + b.z + c.z) / 3;
+    if (Math.hypot(x, z) > 89 + Math.sin(x * .12) * 5) return;
+    const up = normal.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).normalize().y;
+    const pattern = .5 + .5 * Math.cos(x * .38 + z * .16 + Math.sin(z * .55));
+    const alpineLine = 25 + 4 * Math.sin(x * .25) + 3 * Math.sin(z * .42 + x * .28);
+    const snowLine = 34 + 4 * Math.sin(x * .39 + z * .14) + 2 * Math.cos(z * .55);
+    const color = grass.clone().lerp(meadow, pattern * .70);
+    if (y < 6) color.lerp(foot, .65 - y * .05);
+    if (y > alpineLine || (up < .73 && y > 8)) color.copy(rockShade).lerp(rock, pattern * .8 + .10);
+    if (y > snowLine && (up > .66 || y > 44)) color.copy(ice).lerp(snow, .45 + .55 * pattern);
+    color.multiplyScalar(.88 + rng() * .24);
+    for (const v of [a, b, c]) { positions.push(v.x, v.y, v.z); colors.push(color.r, color.g, color.b); }
+  }
+  for (let j = 0; j < count; j++) for (let i = 0; i < count; i++) {
+    const a = grid[j][i], b = grid[j][i + 1], c = grid[j + 1][i], d = grid[j + 1][i + 1];
+    if (rng() < .5) { triangle(a, c, b); triangle(b, c, d); }
+    else { triangle(a, c, d); triangle(a, d, b); }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+}
+
+const flat = (color: string) => new T.MeshStandardMaterial({ color, flatShading: true, roughness: 1 });
+const foliageMat = flat('#ffffff');
+const transform = new T.Object3D();
+
+function scatter(scene: T.Scene) {
+  const rng = random(87);
+  const trees: { x: number; y: number; z: number; s: number; angle: number; color: T.Color }[] = [];
+  for (let i = 0; i < 2300; i++) {
+    const a = rng() * Math.PI * 2, r = 24 + rng() * 57;
+    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = height(x, z);
+    const sl = Math.hypot(height(x + 1, z) - y, height(x, z + 1) - y);
+    const patch = .5 + .5 * Math.sin(x * .162 + Math.cos(z * .195) * 2.4) * Math.cos(z * .125);
+    if (y > 15 || sl > .85 || rng() > patch ** 2 * .66 || (r < 31 && y > 8)) continue;
+    const s = .65 + rng() ** 1.4 * 1.2;
+    trees.push({ x, y, z, s, angle: rng() * 6.28, color: new T.Color('#273d2c').lerp(new T.Color('#4a6345'), rng()) });
+  }
+  const cone = new T.ConeGeometry(1, 1, 5);
+  const trunk = new T.InstancedMesh(new T.CylinderGeometry(.11, .18, 2.4, 5), flat('#564c38'), trees.length);
+  const pine = new T.InstancedMesh(cone, foliageMat, trees.length * 3);
+  trees.forEach(({ x, y, z, s, angle, color }, i) => {
+    transform.position.set(x, y + .9 * s, z);
+    transform.rotation.set(0, angle, 0);
+    transform.scale.setScalar(s);
+    transform.updateMatrix();
+    trunk.setMatrixAt(i, transform.matrix);
+    for (let j = 0; j < 3; j++) {
+      const w = (1.02 - j * .21) * s;
+      transform.position.y = y + (1.54 + .68 * j) * s;
+      transform.scale.set(w, (1.8 - j * .15) * s, w);
+      transform.updateMatrix();
+      const index = i * 3 + j;
+      pine.setMatrixAt(index, transform.matrix);
+      pine.setColorAt(index, color.clone().multiplyScalar(.86 + j * .11));
+    }
+  });
+  scene.add(trunk, pine);
+  const rocks = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), flat('#ffffff'), 220);
+  for (let i = 0; i < rocks.count; i++) {
+    const a = rng() * Math.PI * 2, r = 5 + rng() * 73;
+    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = height(x, z);
+    const s = .16 + rng() ** 3 * 1.4;
+    transform.position.set(x, y - .22 * s, z);
+    transform.rotation.set(rng(), rng() * 6, rng());
+    transform.scale.set(s * (1.2 + rng()), s * (.55 + rng() * .45), s);
+    transform.updateMatrix();
+    rocks.setMatrixAt(i, transform.matrix);
+    rocks.setColorAt(i, (y > 34 ? ice : rockShade).clone().lerp(rock, rng() * .65));
+  }
+  scene.add(rocks);
+}
+
+export function landscape(scene: T.Scene) {
+  scene.fog = new T.FogExp2('#a3aa8e', .0029);
+  const hemi = new T.HemisphereLight('#e6f2e5', '#535849', 2.05);
+  const sun = new T.DirectionalLight('#ffe2aa', 2.5);
+  sun.position.set(-47, 67, 34);
+  const rim = new T.DirectionalLight('#b8d7cf', .65);
+  rim.position.set(40, 28, -46);
+  const ground = new T.Mesh(new T.PlaneGeometry(450, 450), flat('#536859'));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -1.65;
+  scene.add(hemi, sun, rim, ground, mountain());
+  scatter(scene);
+}
+
+const white = flat('#f3e6ce'), light = flat('#fff5e0'), muzzle = flat('#a9a28f');
+const dark = flat('#342f28'), horn = flat('#a5895f');
+const icosa = new T.IcosahedronGeometry(1, 1), ball = new T.SphereGeometry(1, 7, 5), block = new T.BoxGeometry(1, 1, 1);
+function piece(group: T.Group, geo: T.BufferGeometry, mat: T.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
+  const mesh = new T.Mesh(geo, mat);
+  mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz);
+  group.add(mesh);
+  return mesh;
+}
+
+export function goat() {
+  const group = new T.Group(), legs: T.Group[] = [];
+  piece(group, icosa, white, 0, .88, -.10, .50, .51, .91);
+  piece(group, icosa, light, 0, 1.09, .47, .35, .59, .37).rotation.x = .34;
+  piece(group, icosa, light, 0, 1.56, .67, .33, .34, .43);
+  piece(group, ball, muzzle, 0, 1.41, .96, .22, .15, .20);
+  piece(group, icosa, white, 0, 1.18, .83, .13, .23, .13);
+  piece(group, icosa, light, 0, 1.11, -.96, .13, .26, .12).rotation.x = -.75;
+  for (const side of [-1, 1]) {
+    piece(group, ball, white, side * .34, 1.60, .60, .27, .09, .14).rotation.z = side * .31;
+    piece(group, ball, dark, side * .275, 1.60, .85, .045, .043, .045);
+    const curve = new T.CatmullRomCurve3([new T.Vector3(side * .18, 1.71, .66), new T.Vector3(side * .23, 1.98, .59), new T.Vector3(side * .27, 2.12, .40)]);
+    const tube = new T.TubeGeometry(curve, 4, .065, 5, false);
+    piece(group, tube, horn, 0, 0, 0, 1, 1, 1);
+    for (const z of [-.58, .44]) {
+      const leg = new T.Group();
+      leg.position.set(side * .31, .70, z);
+      piece(leg, block, white, 0, -.31, 0, .15, .61, .17);
+      piece(leg, block, dark, 0, -.61, .05, .17, .15, .24);
+      group.add(leg); legs.push(leg);
+    }
+  }
+  group.scale.setScalar(1.18);
+  return { group, legs };
+}
+
+const feathers = flat('#69462e'), wings = flat('#886041'), tips = flat('#352822');
+export function hawk() {
+  const group = new T.Group(), wingPivots: T.Group[] = [];
+  piece(group, icosa, feathers, 0, 0, 0, .34, .29, .81);
+  piece(group, icosa, white, 0, .09, .63, .23, .23, .29);
+  piece(group, icosa, horn, 0, .01, .88, .105, .12, .20);
+  piece(group, icosa, tips, 0, .01, -.86, .32, .075, .37);
+  for (const side of [-1, 1]) {
+    const wing = new T.Group();
+    group.add(wing); wingPivots.push(wing);
+    const vertices = [0, .05, .37, side * .88, .11, .28, side * 1.7, .01, .10, side * 2.77, -.13, -.57, side * 2.18, -.05, -.62, side * 1.17, .02, -.44, 0, -.03, -.45];
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    geo.setIndex([0, 1, 5, 0, 5, 6, 1, 2, 5, 2, 3, 4, 2, 4, 5]);
+    geo.computeVertexNormals();
+    const mat = wings.clone(); mat.side = T.DoubleSide;
+    piece(wing, geo, mat, 0, 0, 0, 1, 1, 1);
+    for (let i = 0; i < 5; i++) {
+      const feather = piece(wing, icosa, tips, side * (1.45 + i * .22), -.025 - i * .016, -.44 - i * .048, .12, .042, .36);
+      feather.rotation.y = -side * (.39 + i * .15);
+    }
+  }
+  group.scale.setScalar(1.3);
+  return { group, wingPivots };
+}
+
+export function shadow() {
+  const m = new T.Mesh(new T.CircleGeometry(.9, 12), new T.MeshBasicMaterial({ color: '#172116', transparent: true, opacity: .24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
+}

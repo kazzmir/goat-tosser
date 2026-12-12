@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111813" />
+    <meta name="description" content="An alpine arcade game. Aim a hawk at a mountain goat and see how far it flies." />
+    <title>Goat Tosser — Alpine Arcade</title>
+    <link rel="icon" href="/hawk.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Goat Tosser home"><span class="brand-icon"><img src="/hawk.svg" width="22" height="22" alt="" /></span><span>GOAT TOSSER<small>ALPINE ARCADE</small></span></a>
+      <div class="top-location"><span></span> FREE PLAY <b>/</b> ALPINE RANGE</div>
+      <div class="top-actions">
+        <button class="sound" id="sound" aria-pressed="false" aria-label="Enable sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path id="sound-waves" d="m16 10 4 4m0-4-4 4"/></svg><span>SOUND OFF</span></button>
+        <button class="icon-button" id="help" aria-label="How to play" title="How to play">?</button>
+      </div>
+    </header>
+    <main class="range" id="range" aria-label="Playable alpine range">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="viewport" id="viewport" tabindex="0" aria-label="3D mountain. Move to aim, drag or use arrow keys to orbit, and press Space to launch."></div>
+      <div class="scene-shade" aria-hidden="true"></div>
+      <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <section class="intro">
+        <div class="eyebrow"><span></span> THE ALPINE ARCADE <b>01</b></div>
+        <h1>GOAT<br /><em>TOSSER<span>.</span></em></h1>
+        <p>One hawk. Eight goats.<br />An exceptionally bad day to be a goat.</p>
+      </section>
+      <section class="stats" aria-label="Game statistics">
+        <div class="stats-title"><span class="signal">▥</span> RANGE STATS <button id="reset" title="Reset range" aria-label="Reset range"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 11a8 8 0 1 1 1 6M4 5v6h6"/></svg></button></div>
+        <div class="scores"><div><strong id="tosses">00</strong><span class="total"> / 08</span><small>GOATS TOSSED</small></div><div><strong id="shots">00</strong><small>SHOTS FIRED</small></div></div>
+        <div class="ready" id="status" role="status"><span></span><b>HAWK READY</b></div>
+      </section>
+      <div id="markers" class="markers" aria-hidden="true"></div>
+      <div id="reticle" class="reticle" aria-hidden="true"><div></div><span id="target-label"></span></div>
+      <div id="toast" class="toast" aria-hidden="true"></div>
+      <div class="telemetry"><div><span></span> LIVE RANGE FEED</div><small>ALPINE SECTOR <b>01</b> <i></i> <span id="bearing">013°</span></small></div>
+      <div class="orbit" aria-label="Camera orbit controls"><button class="icon-button" id="orbit-left" aria-label="Orbit left" title="Orbit left">‹</button><div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="m15 8-2 6-5 2 2-6 5-2Z"/></svg> ORBIT VIEW</div><button class="icon-button" id="orbit-right" aria-label="Orbit right" title="Orbit right">›</button></div>
+      <div class="error" id="error" hidden>WebGL is unavailable. Enable hardware acceleration or try another browser.</div>
+    </main>
+    <footer class="controls">
+      <div class="controls-label"><span>+</span> FLIGHT CONTROLS</div>
+      <div class="hints"><div><kbd><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="3" width="10" height="17" rx="5"/><path d="M12 5v5"/></svg></kbd> <span>Aim</span></div><div><kbd>←</kbd><kbd>→</kbd> <span>Orbit</span></div><div><kbd class="space">SPACE</kbd> <span>Launch</span></div></div>
+      <button class="launch" id="launch"><img src="/hawk.svg" alt="" /> <span>LAUNCH HAWK</span><span class="launch-arrow">↗</span></button>
+    </footer>
+    <dialog id="help-dialog"><button class="icon-button close" id="close-help" aria-label="Close instructions">×</button><div class="eyebrow"><span></span> FLIGHT MANUAL</div><h2>GOAT TOSSER.</h2><p>Move your pointer over the mountain to aim. The reticle lights up when it finds a goat. Click the range or press <kbd>SPACE</kbd> to send the hawk flying in a straight line.</p><p>Drag the range or use the arrow keys to orbit. On a touchscreen, tap to aim and use the launch button to fire.</p><p>Toss all eight goats, then hit reset to restock the range.</p></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
