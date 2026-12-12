@@ -1,6 +1,6 @@
 # Goat Tosser
 
-A WebGL arcade game set in a procedurally generated alpine range. Tag all eight wandering goats with a hawk, then reset the range to play again.
+A WebGL arcade game set in a procedurally generated alpine range. Tag all eight wandering goats with a hawk, then reset the range to play again. Each toss earns 10 points per meter of vertical drop from the apex to the landing.
 
 ## Run locally
 

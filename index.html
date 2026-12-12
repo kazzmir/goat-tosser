@@ -65,9 +65,18 @@
       ></div>
       <div class="scene-shade" aria-hidden="true"></div>
       <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <section class="intro">
+      <div class="intro">
         <div class="eyebrow"><span></span> THE ALPINE ARCADE <b>01</b></div>
-      </section>
+        <section class="toss-score" aria-label="Toss score">
+          <div class="stats-title">
+            <span class="signal" aria-hidden="true">↧</span> TOSS SCORE
+          </div>
+          <div class="toss-score-result" role="status">
+            <div><strong id="landed-score">—</strong> <span>PTS</span></div>
+            <small id="score-distance">NO TOSSES YET</small>
+          </div>
+        </section>
+      </div>
       <section class="stats" aria-label="Game statistics">
         <div class="stats-title">
           <span class="signal">▥</span> RANGE STATS
@@ -94,6 +103,7 @@
         </div>
       </section>
       <div id="markers" class="markers" aria-hidden="true"></div>
+      <div id="fall-score" class="fall-score" aria-hidden="true" hidden></div>
       <div id="reticle" class="reticle" aria-hidden="true">
         <div></div>
         <span id="target-label"></span>
@@ -184,6 +194,10 @@
       <p>
         Drag the range or use the arrow keys to orbit. On a touchscreen, tap to
         aim and use the launch button to fire.
+      </p>
+      <p>
+        Earn 10 points per meter of vertical drop from the top of the toss to
+        the landing. The Toss Score panel shows your latest result.
       </p>
       <p>Toss all eight goats, then hit reset to restock the range.</p>
     </dialog>

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('aim, launch, toss, miss and restock the range', async ({ page }) => {
+test('score a toss, miss without changing the score, then restock', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const target = page.locator('.marker[data-goat="2"]');
@@ -12,8 +12,18 @@ test('aim, launch, toss, miss and restock the range', async ({ page }) => {
   await page.keyboard.press('Space');
   await expect(page.locator('#shots')).toHaveText('01');
   await expect(page.locator('#status')).toContainText('GOAT AIRBORNE');
+  const liveScore = page.locator('#fall-score'), lastScore = page.locator('#landed-score');
+  await expect(liveScore).toBeVisible();
+  await expect(liveScore).toHaveText('+0');
+  await expect(lastScore).toHaveText('—');
+  await expect(liveScore).toHaveText(/^\+[1-9]\d*$/);
+  const airbornePoints = Number(await liveScore.textContent());
   await expect(page.locator('#tosses')).toHaveText('01');
   await expect(target).toBeHidden();
+  await expect(liveScore).toBeHidden();
+  const points = Number(await lastScore.textContent());
+  expect(points).toBeGreaterThan(airbornePoints);
+  await expect(page.locator('#score-distance')).toHaveText(`${(points / 10).toFixed(1)} M FALL`);
   await expect(page.locator('#launch')).toBeEnabled();
   await page.mouse.click(1050, 106);
   await expect(page.locator('#toast')).toContainText('FLEW PAST THE RANGE');
@@ -22,7 +32,9 @@ test('aim, launch, toss, miss and restock the range', async ({ page }) => {
   await expect(page.locator('#launch')).toBeEnabled();
   await expect(page.locator('#shots')).toHaveText('02');
   await expect(page.locator('#tosses')).toHaveText('01');
+  await expect(lastScore).toHaveText(String(points));
   await page.getByRole('button', { name: 'Reset range' }).click();
+  await expect(lastScore).toHaveText('—');
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(page.locator('#shots')).toHaveText('00');
   await expect(target).toBeVisible();

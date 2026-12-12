@@ -7,6 +7,7 @@ const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), s
 const markers = el('markers'), launchButton = el<HTMLButtonElement>('launch'), dialog = el<HTMLDialogElement>('help-dialog');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
+const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance');
 let audio: AudioContext | undefined;
 let muted = true;
 
@@ -64,6 +65,9 @@ function game() {
   const launchVelocity = 112, returnVelocity = 132, maxFlightTime = 2.8, launchOffset = 18;
   const maxAimDistance = launchOffset + launchVelocity * maxFlightTime;
   const farSide = 80 * terrainWidthScale;
+  const goatGravity = 25, pointsPerMeter = 10;
+  let fallApex = 0;
+  const fallPoints = (altitude: number) => Math.round(Math.max(0, fallApex - altitude) * pointsPerMeter);
   const pad = (n: number) => String(n).padStart(2, '0');
   const starts = [[-.82, 38], [-.44, 22], [-.44, 46], [.08, 29], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
   type Goat = ReturnType<typeof goat> & { angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean; marker: HTMLDivElement; shade: T.Mesh; };
@@ -135,6 +139,7 @@ function game() {
     stains.length = 0; bird.group.visible = false; streak.visible = false;
     goats.forEach(g => { g.alive = true; g.group.visible = true; g.angle = starts[g.index][0]; g.group.rotation.set(0, 0, 0); });
     tossesLabel.textContent = shotsLabel.textContent = '00';
+    landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
     wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
     aim.set(.5, .52); usePointerAim = false;
     setPhase('ready', 'HAWK READY');
@@ -327,15 +332,20 @@ function game() {
       if (elapsed > .49) {
         v.set(pos.x, 0, pos.z).normalize();
         velocity.copy(v).multiplyScalar(12.5); velocity.y = 12.8;
+        fallApex = grabbed.group.position.y + velocity.y ** 2 / (2 * goatGravity);
         setPhase('fall', 'GOAT AIRBORNE');
         recallHawk();
       }
     } else if (phase === 'fall' && grabbed) {
       const model = grabbed.group, p = model.position;
-      p.addScaledVector(velocity, dt); velocity.y -= 25 * dt;
+      p.addScaledVector(velocity, dt); p.y -= .5 * goatGravity * dt ** 2; velocity.y -= goatGravity * dt;
       model.rotation.x += dt * 5.6; model.rotation.z += dt * 3.1; model.rotation.y += dt * 1.7;
-      if (p.y <= height(p.x, p.z) + .45 && velocity.y < 0) {
-        p.y = height(p.x, p.z); spawnBurst(p);
+      const ground = height(p.x, p.z);
+      if (p.y <= ground + .45 && velocity.y < 0) {
+        const points = fallPoints(ground);
+        landedScore.textContent = String(points);
+        scoreDistance.textContent = `${(points / pointsPerMeter).toFixed(1)} M FALL`;
+        p.y = ground; spawnBurst(p);
         grabbed.alive = false; model.visible = false; grabbed = undefined;
         tosses++; tossesLabel.textContent = pad(tosses); cue('land');
         if (returning) setPhase('return', 'RECALLING HAWK');
@@ -343,6 +353,22 @@ function game() {
         notify(tosses === goats.length ? 'RANGE CLEARED · 8 / 8' : 'DIRECT HIT · GOAT TOSSED');
       }
     }
+  }
+
+  function updateFallScore() {
+    if (phase !== 'fall' || !grabbed) { fallScore.hidden = true; return; }
+    const p = grabbed.group.position;
+    target.copy(p).y += 1.2;
+    if (!visible(target)) { fallScore.hidden = true; return; }
+    target.project(camera);
+    fallScore.hidden = target.z < -1 || target.z > 1 || Math.abs(target.x) > 1 || Math.abs(target.y) > 1;
+    if (fallScore.hidden) return;
+    const points = velocity.y < 0 ? fallPoints(p.y) : 0;
+    const label = `+${points}`;
+    if (fallScore.textContent !== label) fallScore.textContent = label;
+    const x = (.5 + target.x * .5) * width;
+    fallScore.style.left = `${Math.min(width - 66, x + 16)}px`;
+    fallScore.style.top = `${Math.max(15, (.5 - target.y * .5) * viewHeight - 9)}px`;
   }
 
   reset(true);
@@ -365,6 +391,7 @@ function game() {
     }
     updateFlight(dt);
     updateReturn(dt);
+    updateFallScore();
     bits.forEach((bit, i) => {
       bit.p.addScaledVector(bit.v, dt); bit.v.y -= 21 * dt;
       const ground = height(bit.p.x, bit.p.z) + .085;

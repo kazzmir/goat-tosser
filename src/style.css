@@ -271,6 +271,33 @@ h2 {
   box-shadow: 0 12px 30px #15241930;
   font-size: 10px;
 }
+.toss-score {
+  width: 160px;
+  margin-top: 10px;
+  border: 1px solid #d8ecab40;
+  border-radius: 7px;
+  background: #151f18eb;
+  box-shadow: 0 12px 30px #15241930;
+  font: 10px var(--mono);
+  letter-spacing: 0.07em;
+}
+.toss-score-result {
+  padding: 9px 12px 11px;
+  color: #c5cdbb;
+}
+.toss-score-result strong {
+  color: var(--lime);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.toss-score-result small {
+  display: block;
+  margin-top: 5px;
+  font-size: 9px;
+}
 .stats-title {
   height: 39px;
   border-bottom: 1px solid #d8ecab25;
@@ -365,6 +392,18 @@ h2 {
 .marker.hot {
   color: #fff6bb;
   background: currentColor;
+}
+.fall-score {
+  position: absolute;
+  transform: translateY(-50%);
+  padding: 3px 6px;
+  border: 1px solid #d4f85588;
+  border-radius: 4px;
+  background: #151f18eb;
+  color: var(--lime);
+  font: 500 13px var(--mono);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 .reticle {
   position: absolute;
@@ -676,6 +715,19 @@ dialog p {
     right: 22px;
     top: 24px;
     width: 137px;
+  }
+  .toss-score {
+    width: 112px;
+    margin-top: 6px;
+  }
+  .toss-score-result {
+    padding: 6px 7px 8px;
+  }
+  .toss-score-result strong {
+    font-size: 23px;
+  }
+  .toss-score-result small {
+    font-size: 8px;
   }
   .stats-title {
     height: 30px;
