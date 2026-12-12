@@ -60,7 +60,7 @@ function game() {
   let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, toastUntil = 0;
   let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'cooldown' = 'ready';
   let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined;
-  const launchVelocity = 112, maxFlightTime = 2.45, launchOffset = 18;
+  const launchVelocity = 112, maxFlightTime = 2.8, launchOffset = 18;
   const maxAimDistance = launchOffset + launchVelocity * maxFlightTime;
   const pad = (n: number) => String(n).padStart(2, '0');
   const starts = [[-.82, 38], [-.44, 22], [-.44, 46], [.08, 29], [.44, 14], [.73, 40], [1.03, 26], [1.35, 46]];
@@ -308,7 +308,7 @@ function game() {
     const dt = Math.min(.036, Math.max(0, (time - last) / 1000)); last = time; current += dt;
     const damp = 1 - Math.exp(-14 * dt);
     azimuth += (wantedAzimuth - azimuth) * damp; elevation += (wantedElevation - elevation) * damp;
-    const distance = camera.aspect < 1 ? 195 : 153;
+    const distance = camera.aspect < 1 ? 234 : 183.6;
     camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * distance, 23 + Math.sin(elevation) * distance, Math.cos(azimuth) * Math.cos(elevation) * distance);
     camera.lookAt(0, camera.aspect < 1 ? 29 : 25, 0); camera.updateMatrixWorld();
     bearing.textContent = `${String((Math.round(T.MathUtils.radToDeg(azimuth)) % 360 + 360) % 360).padStart(3, '0')}°`;
