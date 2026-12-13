@@ -184,7 +184,7 @@ export function landscape(scene: T.Scene) {
   scene.add(hemi, sun, rim, terrain);
   surface.geometry.computeBoundingBox();
   const bounds = surface.geometry.boundingBox!;
-  return (bounds.max.y - bounds.min.y) * terrainHeightScale;
+  return { floor: bounds.min.y * terrainHeightScale, summit: bounds.max.y * terrainHeightScale };
 }
 
 const white = flat('#f3e6ce');

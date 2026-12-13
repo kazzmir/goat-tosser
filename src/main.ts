@@ -5,6 +5,7 @@ import { createIdleHawk } from './idle-hawk';
 import { HawkStamina } from './stamina';
 import { goatClasses, goatGravity, grabClearance, pointsForDrop, tossFor, type GoatProfile } from './goat-physics';
 import { defaultHawk, hawkProfiles } from './hawks';
+import { createAmbientBirds } from './ambient-birds';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -49,7 +50,9 @@ function game() {
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
   }
-  const scene = new T.Scene(), terrainRelief = landscape(scene);
+  const scene = new T.Scene(), elevationRange = landscape(scene);
+  const terrainRelief = elevationRange.summit - elevationRange.floor;
+  const updateAmbientBirds = createAmbientBirds(scene, elevationRange, height);
   const scoreReveal = createScoreReveal(el('score-reveal'));
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -523,6 +526,7 @@ function game() {
       g.shade.visible = true; g.shade.position.copy(g.group.position).y += .075;
       g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * .33; });
     }
+    updateAmbientBirds(dt);
     updateFlight(dt);
     updateReturn(dt);
     updateStamina();
