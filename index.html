@@ -146,6 +146,16 @@
           <button type="button" id="toggle-snow" aria-pressed="false">Snow</button>
           <button type="button" id="add-rainbow">Add Rainbow Bird</button>
         </div>
+        <div class="performance-meter">
+          <div class="performance-readout">
+            <strong id="developer-fps">— FPS</strong>
+            <span>FRAME TIME <span id="developer-frame-time">— ms</span></span>
+          </div>
+          <svg id="developer-frame-graph" viewBox="0 0 216 46" preserveAspectRatio="none" role="img" aria-label="Render frame time history">
+            <path class="frame-guides" />
+            <polyline class="frame-samples" />
+          </svg>
+        </div>
       </section>
       <div class="orbit" aria-label="Camera orbit controls">
         <button

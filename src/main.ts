@@ -15,6 +15,7 @@ import { clockLabel, rangeRules } from './range-rules';
 import { createGoatWalk } from './goat-walk';
 import { createSnowfall } from './snowfall';
 import { createSantaFlyby, santaBonus } from './santa-flyby';
+import { createFrameMeter } from './frame-meter';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -242,6 +243,7 @@ function game() {
   portrait.add(portraitFill, portraitKey, portraitRim);
 
   const developerModeButton = el<HTMLButtonElement>('developer-mode'), developerTools = el('developer-tools');
+  const frameMeter = createFrameMeter(el('developer-fps'), el('developer-frame-time'), document.querySelector<SVGSVGElement>('#developer-frame-graph')!);
   const daylightButton = el<HTMLButtonElement>('set-daylight'), nightButton = el<HTMLButtonElement>('set-night');
   const snowButton = el<HTMLButtonElement>('toggle-snow');
   let developerMode = false, nightMode = false;
@@ -272,6 +274,7 @@ function game() {
     developerMode = !developerMode;
     developerModeButton.setAttribute('aria-pressed', String(developerMode));
     developerTools.hidden = !developerMode;
+    frameMeter.reset();
     if (developerMode) {
       dialog.close();
       (nightMode ? nightButton : daylightButton).focus({ preventScroll: true });
@@ -971,6 +974,7 @@ function game() {
       renderer.clearDepth();
       renderer.render(portrait, portraitCamera);
     }
+    if (developerMode) frameMeter.sample(time);
   });
 }
 

@@ -691,6 +691,33 @@ h2 {
   flex-wrap: wrap;
   gap: 4px;
 }
+.performance-meter {
+  margin-top: 8px;
+  font: 9px var(--mono);
+  color: #b0bbab;
+}
+.performance-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.performance-readout strong,
+#developer-frame-time { color: var(--lime); }
+.performance-meter svg {
+  display: block;
+  width: 100%;
+  height: 46px;
+  border: 1px solid #465642;
+  border-radius: 3px;
+  background: #0d1510;
+}
+.frame-guides,
+.frame-samples { fill: none; vector-effect: non-scaling-stroke; }
+.frame-guides { stroke: #405041; }
+.frame-samples { stroke: var(--lime); stroke-width: 1.5; }
 .developer-options button,
 .developer-toggle {
   min-height: 29px;
