@@ -802,6 +802,7 @@ function game() {
         }
         flightToss = toss;
         grabbed = g; g.shade.visible = false;
+        setGoatShadow(g, true);
         pos.copy(g.group.position).y += carryHeight(g) + grabClearance;
         tossView = { mount: bird.group, point: tossFocusPoint(g), subjectHeight: 3 * g.profile.size };
         setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('bleat');
@@ -824,7 +825,6 @@ function game() {
         v.set(pos.x, 0, pos.z).normalize();
         velocity.copy(v).multiplyScalar(throwSpeed); velocity.y = tossSpeed;
         fallApex = grabbed.group.position.y + tossRise;
-        setGoatShadow(grabbed, true);
         setPhase('fall', 'GOAT AIRBORNE');
         recallHawk();
       }
@@ -949,7 +949,7 @@ function game() {
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
     snowfall.update(dt, time / 1000, view.position, viewHeight * renderer.getPixelRatio(), nightMode);
     updateSantaAudio(view);
-    if (phase === 'fall' && grabbed) {
+    if (grabbed) {
       if (!nightMode) elevationRange.focusSunShadow(grabbed.group.position);
       renderer.shadowMap.needsUpdate = true;
     }

@@ -22,12 +22,12 @@ test('the terrain accepts a real sun shadow projected along the directional ligh
   expect(shadow.z).toBeGreaterThan(source.z);
 });
 
-test('a falling goat casts a shadow map until it lands', async ({ page }) => {
+test('the goat casts a shadow from pickup until landing', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 680 });
   await installGoatAimProbe(page, source => {
     const draw = 'renderer.render(scene, view);';
     return source.replace(draw, `${draw}
-      if (phase === 'fall' && grabbed) window.__goatShadow = {
+      if (grabbed) (window.__goatShadows ??= {})[phase] = {
         map: Boolean(scene.getObjectByName('sunlight').shadow.map),
         caster: grabbed.group.children.some(part => part.castShadow),
         terrain: scene.getObjectByName('mountain-surface').receiveShadow,
@@ -38,8 +38,9 @@ test('a falling goat casts a shadow map until it lands', async ({ page }) => {
   await aimAtGoat(page, 2);
   await expect(page.locator('#target-label')).toContainText('G-02');
   await page.keyboard.press('Space');
-  type ShadowProbe = Window & { __goatShadow?: { map: boolean; caster: boolean; terrain: boolean }; __goatShadowCleared?: boolean };
-  await expect.poll(() => page.evaluate(() => (window as ShadowProbe).__goatShadow)).toEqual({ map: true, caster: true, terrain: true });
+  type ShadowProbe = Window & { __goatShadows?: Record<string, { map: boolean; caster: boolean; terrain: boolean }>; __goatShadowCleared?: boolean };
+  const cast = { map: true, caster: true, terrain: true };
+  await expect.poll(() => page.evaluate(() => (window as ShadowProbe).__goatShadows)).toEqual({ lift: cast, fall: cast });
   await expect(page.locator('#tosses')).toHaveText('01');
   await expect.poll(() => page.evaluate(() => (window as ShadowProbe).__goatShadowCleared)).toBe(true);
 });
