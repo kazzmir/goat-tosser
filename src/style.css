@@ -649,16 +649,6 @@ h2 {
   margin-top: 8px;
   font-size: 9px;
 }
-.telemetry small b {
-  font-weight: 400;
-  color: #e5ecd0;
-}
-.telemetry i {
-  display: inline-block;
-  height: 8px;
-  border-left: 1px solid #a6b39470;
-  margin: 0 6px;
-}
 .orbit {
   right: 43px;
   display: flex;
