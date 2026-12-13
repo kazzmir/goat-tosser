@@ -6,7 +6,7 @@ export function snowWindAt(seconds: number, out: T.Vector2) {
   return out.set(Math.cos(heading) * gust, Math.sin(heading) * gust);
 }
 
-export function createSnowfall(scene: T.Scene, random = Math.random, count = 2900) {
+export function createSnowfall(scene: T.Scene, random = Math.random, count = 5800) {
   const positions = new Float32Array(count * 3), sizes = new Float32Array(count);
   const fallSpeeds = new Float32Array(count), flutter = new Float32Array(count);
   const width = 258, depth = 258, height = 148;
