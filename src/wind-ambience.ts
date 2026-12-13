@@ -3,7 +3,7 @@ export function createWindAmbience(url: string) {
   let decoded: Promise<AudioBuffer> | undefined;
   let playing: { source: AudioBufferSourceNode; volume: GainNode } | undefined;
 
-  function start(context: AudioContext) {
+  function start(context: AudioContext, output: AudioNode) {
     if (enabled) return;
     enabled = true;
     decoded ??= fetch(url).then(response => {
@@ -17,7 +17,7 @@ export function createWindAmbience(url: string) {
       source.loop = true;
       volume.gain.value = 0;
       volume.gain.setTargetAtTime(.243, context.currentTime, .09);
-      source.connect(volume).connect(context.destination);
+      source.connect(volume).connect(output);
       source.onended = () => { source.disconnect(); volume.disconnect(); };
       playing = { source, volume };
       source.start();

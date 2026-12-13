@@ -41,6 +41,11 @@
             <path id="sound-waves" d="M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12" /></svg
           ><span>SOUND ON</span>
         </button>
+        <label class="sound-volume">
+          <span aria-hidden="true">VOL</span>
+          <input id="sound-volume" type="range" min="0" max="100" value="100" aria-label="Sound volume" aria-valuetext="100 percent" />
+          <output id="volume-value" for="sound-volume" aria-hidden="true">100%</output>
+        </label>
         <button
           class="icon-button"
           id="help"

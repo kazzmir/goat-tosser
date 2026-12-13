@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { aimAtGoat, installGoatAimProbe } from './goat-aim';
 
-type AudioProbe = Window & { playedClips?: string[] };
+type AudioProbe = Window & { playedClips?: string[]; launchVolume?: number };
 const played = (page: Page) => page.evaluate(() => (window as AudioProbe).playedClips);
 
 test.beforeEach(async ({ page }) => {
@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
     HTMLMediaElement.prototype.play = function () {
       const playback = originalPlay.call(this);
       const file = this.src.split('/').pop();
+      if (file === 'hawk-launch.mp3') (window as AudioProbe).launchVolume = this.volume;
       if (file) void playback.then(() => { clips.push(file); }, () => {});
       return playback;
     };
@@ -24,9 +25,16 @@ test('launch audio is on by default and can be muted', async ({ page }) => {
   const viewport = (await page.locator('#viewport').boundingBox())!;
   const fire = () => page.mouse.click(viewport.x + viewport.width * .45, viewport.y + viewport.height * .32);
   await expect(page.getByRole('button', { name: 'Mute sound' })).toHaveAttribute('aria-pressed', 'true');
+  const slider = page.getByRole('slider', { name: 'Sound volume' });
+  await expect(slider).toHaveValue('100');
+  await slider.evaluate((element: HTMLInputElement) => {
+    element.value = '50';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await fire();
   await expect(page.locator('#shots')).toHaveText('01');
   await expect.poll(() => played(page)).toEqual(['hawk-launch.mp3']);
+  expect(await page.evaluate(() => (window as AudioProbe).launchVolume)).toBeCloseTo(.29);
   await expect(page.locator('#status')).toHaveText('HAWK READY');
   await page.getByRole('button', { name: 'Mute sound' }).click();
   await fire();

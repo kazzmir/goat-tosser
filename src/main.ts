@@ -19,23 +19,33 @@ const dialog = el<HTMLDialogElement>('help-dialog');
 const hawkViewButton = el<HTMLButtonElement>('hawk-view'), hawkOverlay = el('hawk-overlay');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
+const volumeSlider = el<HTMLInputElement>('sound-volume'), volumeValue = el('volume-value');
 const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
 const rangeClear = el('range-clear'), finalScore = el('range-final-score'), nextRange = el<HTMLButtonElement>('next-range');
 const requestedRange = Number(new URLSearchParams(location.search).get('range'));
 const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 && requestedRange < Number.MAX_SAFE_INTEGER ? requestedRange : 1;
 document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
-let audio: AudioContext | undefined;
+let audio: AudioContext | undefined, masterBus: GainNode | undefined;
 const wind = createWindAmbience(`${import.meta.env.BASE_URL}audio/mountain-wind.mp3`);
-const soundSetting = 'goat-tosser.sound';
-let muted = false;
-try { muted = localStorage.getItem(soundSetting) === 'off'; }
-catch { /* Sound remains on if storage is unavailable. */ }
+const soundSetting = 'goat-tosser.sound', volumeSetting = 'goat-tosser.volume';
+let muted = false, masterLevel = 100;
+try {
+  muted = localStorage.getItem(soundSetting) === 'off';
+  const saved = localStorage.getItem(volumeSetting);
+  if (saved !== null && Number.isFinite(Number(saved))) masterLevel = T.MathUtils.clamp(Math.round(Number(saved)), 0, 100);
+} catch { /* Use defaults when storage is unavailable. */ }
+const effectiveVolume = () => muted ? 0 : masterLevel / 100;
 
 function unlockSynth() {
   if (typeof AudioContext === 'undefined') return;
   audio ??= new AudioContext();
+  if (!masterBus) {
+    masterBus = audio.createGain();
+    masterBus.gain.value = effectiveVolume();
+    masterBus.connect(audio.destination);
+  }
   if (audio.state !== 'running') void audio.resume().catch(() => {});
-  wind.start(audio);
+  wind.start(audio, masterBus);
 }
 
 function beginAmbientAudio() {
@@ -43,10 +53,11 @@ function beginAmbientAudio() {
 }
 document.addEventListener('click', beginAmbientAudio);
 document.addEventListener('keydown', beginAmbientAudio);
-function recording(file: string, volume: number) {
+const recordings: { clip: HTMLAudioElement; level: number }[] = [];
+function recording(file: string, level: number) {
   const clip = new Audio(`${import.meta.env.BASE_URL}audio/${file}`);
   clip.preload = 'auto';
-  clip.volume = volume;
+  recordings.push({ clip, level });
   return clip;
 }
 const hawkCry = recording('hawk-launch.mp3', .58);
@@ -68,7 +79,7 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
     void clip.play().catch(() => {});
     return;
   }
-  if (!audio || audio.state !== 'running') return;
+  if (!audio || !masterBus || audio.state !== 'running') return;
   const osc = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime;
   const [from, to, length] = { grab: [610, 940, .12], miss: [160, 55, .20] }[kind];
   osc.type = 'triangle';
@@ -77,7 +88,7 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
   volume.gain.setValueAtTime(.0001, t);
   volume.gain.exponentialRampToValueAtTime(.11, t + .025);
   volume.gain.exponentialRampToValueAtTime(.0001, t + length);
-  osc.connect(volume).connect(audio.destination); osc.start(t); osc.stop(t + length + .01);
+  osc.connect(volume).connect(masterBus); osc.start(t); osc.stop(t + length + .01);
 }
 
 function renderSoundSetting() {
@@ -86,7 +97,26 @@ function renderSoundSetting() {
   sound.querySelector('span')!.textContent = muted ? 'SOUND OFF' : 'SOUND ON';
   el('sound-waves').setAttribute('d', muted ? 'm16 10 4 4m0-4-4 4' : 'M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12');
 }
+function applyVolume() {
+  const gain = effectiveVolume();
+  for (const { clip, level } of recordings) clip.volume = level * gain;
+  if (audio && masterBus) {
+    const now = audio.currentTime;
+    masterBus.gain.cancelScheduledValues(now);
+    masterBus.gain.setTargetAtTime(gain, now, .02);
+  }
+  volumeSlider.value = String(masterLevel);
+  volumeSlider.setAttribute('aria-valuetext', `${masterLevel} percent`);
+  volumeValue.textContent = `${masterLevel}%`;
+}
 renderSoundSetting();
+applyVolume();
+volumeSlider.addEventListener('input', () => {
+  masterLevel = volumeSlider.valueAsNumber;
+  try { localStorage.setItem(volumeSetting, String(masterLevel)); }
+  catch { /* The slider still works when storage is unavailable. */ }
+  applyVolume();
+});
 sound.addEventListener('click', () => {
   muted = !muted;
   try { localStorage.setItem(soundSetting, muted ? 'off' : 'on'); }
@@ -96,6 +126,7 @@ sound.addEventListener('click', () => {
     if (audio) wind.stop(audio);
   } else unlockSynth();
   renderSoundSetting();
+  applyVolume();
 });
 el('help').addEventListener('click', () => dialog.showModal());
 el('close-help').addEventListener('click', () => dialog.close());
@@ -457,7 +488,7 @@ function game() {
   el('orbit-left').addEventListener('click', () => orbit(-.29));
   el('orbit-right').addEventListener('click', () => orbit(.29));
   window.addEventListener('keydown', e => {
-    if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.target === volumeSlider) return;
     if (!e.repeat && e.key.toLowerCase() === 'h') { e.preventDefault(); toggleHawkView(); }
     if (!e.repeat && /^[1-9]$/.test(e.key)) selectHawk(Number(e.key) - 1);
     if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('button, a'))) { e.preventDefault(); launch(); }

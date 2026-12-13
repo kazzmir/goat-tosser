@@ -34,6 +34,9 @@ test('clearing the range shows the final total and advances to a fresh range', a
   const summary = page.getByRole('region', { name: 'Range cleared' });
   await expect(summary).toBeHidden();
   await page.getByRole('button', { name: 'Mute sound' }).click();
+  const slider = page.getByRole('slider', { name: 'Sound volume' });
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveValue('99');
   await page.locator('#viewport').focus();
   await aimAtGoat(page, 2);
   await expect(page.locator('#target-label')).toContainText('G-02');
@@ -47,6 +50,7 @@ test('clearing the range shows the final total and advances to a fresh range', a
   await page.getByRole('button', { name: 'Next range' }).click();
   await expect(page).toHaveURL(/\?range=2$/);
   await expect(page.getByRole('button', { name: 'Enable sound' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(slider).toHaveValue('99');
   await expect(page.locator('.intro [data-range-number]')).toHaveText('02');
   await expect(page.locator('#total-score')).toHaveText('0');
   await expect(page.locator('#tosses')).toHaveText('00');

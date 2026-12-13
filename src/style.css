@@ -28,6 +28,7 @@ button {
   cursor: pointer;
 }
 button:focus-visible,
+.sound-volume input:focus-visible,
 a:focus-visible,
 .viewport:focus-visible {
   outline: 2px solid var(--lime);
@@ -121,6 +122,26 @@ button:disabled {
 .sound svg {
   width: 17px;
   height: 17px;
+}
+.sound-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c8d0bf;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.sound-volume input {
+  width: 90px;
+  min-height: 24px;
+  margin: 0;
+  accent-color: var(--lime);
+  cursor: pointer;
+}
+.sound-volume output {
+  min-width: 4ch;
+  color: var(--lime);
+  text-align: right;
 }
 .icon-button {
   width: 35px;
@@ -934,6 +955,31 @@ dialog p {
 @media (max-width: 550px) {
   .topbar {
     height: 59px;
+    gap: 8px;
+  }
+  .top-actions {
+    gap: 6px;
+  }
+  .sound {
+    width: 33px;
+    justify-content: center;
+    padding: 0;
+  }
+  .sound span,
+  .sound-volume span,
+  .sound-volume output {
+    display: none;
+  }
+  .sound-volume input {
+    width: clamp(47px, 15vw, 82px);
+  }
+  .brand {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .brand-icon {
+    width: 33px;
+    height: 33px;
   }
   .intro {
     left: 22px;
