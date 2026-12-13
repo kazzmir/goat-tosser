@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { GoatProfile } from './goat-physics';
+import type { HawkAppearance } from './hawks';
 
 export function random(seed: number) {
   return () => {
@@ -230,12 +231,20 @@ export function goat(profile: GoatProfile) {
   return { group, legs };
 }
 
-const feathers = flat('#69462e'), wings = flat('#886041'), tips = flat('#352822');
-export function hawk() {
+export function hawk(appearance: HawkAppearance = 'redtail') {
+  const black = appearance === 'blackwing';
+  const feathers = flat(black ? '#21232e' : '#69462e');
+  const wings = flat(black ? '#303440' : '#886041'), tips = flat(black ? '#151721' : '#352822');
   const group = new T.Group(), wingPivots: T.Group[] = [];
   piece(group, icosa, feathers, 0, 0, 0, .34, .29, .81);
-  piece(group, icosa, white, 0, .09, .63, .23, .23, .29);
-  piece(group, icosa, horn, 0, .01, .88, .105, .12, .20);
+  piece(group, icosa, black ? flat('#393949') : white, 0, .09, .63, .23, .23, .29);
+  if (black) {
+    const bill = flat('#81858d');
+    piece(group, icosa, bill, 0, .04, .91, .144, .125, .24);
+    piece(group, icosa, bill, 0, -.046, 1.075, .08, .135, .084).rotation.x = -.29;
+  } else {
+    piece(group, icosa, horn, 0, .01, .88, .105, .12, .20);
+  }
   piece(group, icosa, tips, 0, .01, -.86, .32, .075, .37);
   for (const side of [-1, 1]) {
     const wing = new T.Group();
@@ -252,7 +261,7 @@ export function hawk() {
       feather.rotation.y = -side * (.39 + i * .15);
     }
   }
-  group.scale.setScalar(1.3);
+  group.scale.setScalar(black ? 1.51 : 1.3);
   return { group, wingPivots };
 }
 

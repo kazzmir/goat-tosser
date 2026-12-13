@@ -1,13 +1,20 @@
 import * as T from 'three';
 import { random } from './world';
+import type { HawkAppearance } from './hawks';
 
 const surface = (color: T.ColorRepresentation, roughness = .8) => new T.MeshStandardMaterial({ color, roughness });
 const sphere = new T.SphereGeometry(1, 40, 28);
-const pigments = {
-  shade: new T.Color('#37231a'), brown: new T.Color('#794d30'), rust: new T.Color('#af794d'),
-  cream: new T.Color('#ead1a2'), gold: new T.Color('#e8a64a'), slate: new T.Color('#797b73'),
-  tip: new T.Color('#292b2b'),
+function palette(shade: string, base: string, sheen: string, breast: string, cere: string, bill: string, tip: string) {
+  return {
+    shade: new T.Color(shade), brown: new T.Color(base), rust: new T.Color(sheen), cream: new T.Color(breast),
+    gold: new T.Color(cere), slate: new T.Color(bill), tip: new T.Color(tip),
+  };
+}
+const palettes = {
+  redtail: palette('#37231a', '#794d30', '#af794d', '#ead1a2', '#e8a64a', '#797b73', '#292b2b'),
+  blackwing: palette('#13151d', '#262936', '#4e5162', '#4a4956', '#999482', '#707988', '#1b212d'),
 };
+type Pigments = ReturnType<typeof palette>;
 const axisY = new T.Vector3(0, 1, 0);
 const smooth = T.MathUtils.smoothstep;
 
@@ -19,7 +26,7 @@ function oval(parent: T.Group, mat: T.Material, x: number, y: number, z: number,
   return mesh;
 }
 
-function coat(x: number, y: number, z: number, chest: boolean) {
+function coat(x: number, y: number, z: number, chest: boolean, pigments: Pigments) {
   const front = smooth(z, chest ? -.1 : .24, .86);
   const pale = front * (chest ? .95 : 1 - smooth(y, -.68, .12));
   const mottle = .5 + .5 * Math.sin(x * 19 + Math.sin(y * 18 + z * 4)) * Math.cos(z * 14 - y * 22);
@@ -50,12 +57,12 @@ function featherGeometry() {
   return geo;
 }
 
-function plumage(parent: T.Group, origin: T.Vector3, radii: T.Vector3, chest: boolean) {
+function plumage(parent: T.Group, origin: T.Vector3, radii: T.Vector3, chest: boolean, pigments: Pigments) {
   const geo = new T.SphereGeometry(1, 72, 48);
   const positions = geo.attributes.position;
   const colors: number[] = [];
   for (let i = 0; i < positions.count; i++) {
-    const color = coat(positions.getX(i), positions.getY(i), positions.getZ(i), chest);
+    const color = coat(positions.getX(i), positions.getY(i), positions.getZ(i), chest, pigments);
     colors.push(color.r, color.g, color.b);
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
@@ -90,7 +97,7 @@ function plumage(parent: T.Group, origin: T.Vector3, radii: T.Vector3, chest: bo
       dummy.scale.set(w, l, w * .85);
       dummy.updateMatrix();
       feathers.setMatrixAt(count, dummy.matrix);
-      feathers.setColorAt(count++, coat(x, y, z, chest).multiplyScalar(.76 + rng() * .48));
+      feathers.setColorAt(count++, coat(x, y, z, chest, pigments).multiplyScalar(.76 + rng() * .48));
     }
   }
   feathers.count = count;
@@ -98,7 +105,7 @@ function plumage(parent: T.Group, origin: T.Vector3, radii: T.Vector3, chest: bo
 }
 
 // Beak cross-sections follow a curved centerline all the way around the hook.
-function bill(parent: T.Group, profile: number[][], upper: boolean) {
+function bill(parent: T.Group, profile: number[][], upper: boolean, pigments: Pigments) {
   const spine = new T.CatmullRomCurve3(profile.map(([z, y]) => new T.Vector3(0, y, z)), false, 'catmullrom');
   const shapes = new T.CatmullRomCurve3(profile.map(([, , w, h]) => new T.Vector3(w, h, 0)), false, 'catmullrom');
   const vertices: number[] = [], colors: number[] = [], faces: number[] = [];
@@ -145,9 +152,10 @@ function irisTexture() {
   return tex;
 }
 
-function eyes(head: T.Group) {
+function eyes(head: T.Group, black: boolean) {
   const apertures: T.Group[] = [];
-  const socket = surface('#65432f'), liner = surface('#301e16', .51), brow = surface('#71472a');
+  const socket = surface(black ? '#30303c' : '#65432f');
+  const liner = surface(black ? '#191920' : '#301e16', .51), brow = surface(black ? '#41434f' : '#71472a');
   const pupil = surface('#0d100d', .14), glint = new T.MeshBasicMaterial({ color: '#fff1cb' });
   const iris = new T.MeshStandardMaterial({ map: irisTexture(), roughness: .39 });
   const irisGeo = new T.CircleGeometry(.119, 64);
@@ -174,29 +182,34 @@ function eyes(head: T.Group) {
   return apertures;
 }
 
-export function createIdleHawk() {
+export function createIdleHawk(appearance: HawkAppearance = 'redtail') {
   const group = new T.Group(), head = new T.Group();
+  const pigments = palettes[appearance], black = appearance === 'blackwing';
   // The portrait camera looks along -Z; a yaw of 180° faces the range.
   group.rotation.y = T.MathUtils.degToRad(195);
   head.rotation.order = 'YXZ';
   head.name = 'head';
   group.add(head);
-  plumage(group, new T.Vector3(0, -.93, -.21), new T.Vector3(.63, 1.04, .65), true);
-  plumage(head, new T.Vector3(0, .17, .01), new T.Vector3(.67, .725, .76), false);
+  plumage(group, new T.Vector3(0, -.93, -.21), new T.Vector3(.63, 1.04, .65), true, pigments);
+  plumage(head, new T.Vector3(0, .17, .01), new T.Vector3(.67, .725, .76), false, pigments);
   const jaw = new T.Group();
   jaw.name = 'lower-beak-hinge';
   jaw.position.set(0, -.16, .56);
   head.add(jaw);
-  const lower = bill(jaw, [[.61, -.177, .19, .068], [.77, -.175, .204, .077], [.96, -.206, .158, .069], [1.10, -.242, .092, .042], [1.18, -.277, .006, .005]], false);
+  const lower = bill(jaw, black
+    ? [[.61, -.187, .21, .075], [.81, -.188, .23, .082], [1.02, -.21, .176, .068], [1.20, -.254, .096, .04], [1.29, -.293, .006, .005]]
+    : [[.61, -.177, .19, .068], [.77, -.175, .204, .077], [.96, -.206, .158, .069], [1.10, -.242, .092, .042], [1.18, -.277, .006, .005]], false, pigments);
   lower.position.copy(jaw.position).negate();
   oval(jaw, surface('#633c3a'), 0, .041, .35, .086, .019, .132);
-  bill(head, [[.53, -.007, .225, .143], [.70, .007, .252, .168], [.92, -.027, .207, .154], [1.105, -.104, .146, .122], [1.207, -.234, .094, .098], [1.222, -.393, .057, .059], [1.166, -.482, .005, .004]], true);
-  const nostril = surface('#52301d', .91);
+  bill(head, black
+    ? [[.53, .025, .248, .164], [.75, .028, .279, .204], [1.00, -.019, .228, .17], [1.207, -.085, .167, .126], [1.344, -.193, .099, .089], [1.363, -.359, .051, .055], [1.29, -.531, .005, .004]]
+    : [[.53, -.007, .225, .143], [.70, .007, .252, .168], [.92, -.027, .207, .154], [1.105, -.104, .146, .122], [1.207, -.234, .094, .098], [1.222, -.393, .057, .059], [1.166, -.482, .005, .004]], true, pigments);
+  const nostril = surface(black ? '#363746' : '#52301d', .91);
   for (const side of [-1, 1]) {
-    const mesh = oval(head, nostril, side * .244, .046, .753, .045, .024, .012);
+    const mesh = oval(head, nostril, side * (black ? .272 : .244), .046, .753, .045, .024, .012);
     mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(side * .96, .22, .15).normalize());
   }
-  const apertures = eyes(head);
+  const apertures = eyes(head, black);
   const rng = random(93);
   let time = 0, nextBlink = 2.6, nextLook = 5.0, nextGape = 4.45;
 

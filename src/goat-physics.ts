@@ -10,7 +10,7 @@ export type GoatProfile = {
   tag: string;
 };
 
-export const defaultHawk: HawkProfile = { liftCapacityKg: 105 };
+export const standardLiftCapacityKg = 105;
 export const goatClasses = {
   light: { name: 'Light', weightKg: 22, size: .72, pointsPerMeter: 5, coat: '#d2b387', highlight: '#e6c293', tag: '#ffde9d' },
   standard: { name: 'Standard', weightKg: 50, size: 1, pointsPerMeter: 10, coat: '#f3e6ce', highlight: '#fff5e0', tag: '#e1fc8d' },
@@ -23,7 +23,7 @@ export const grabClearance = .28;
 
 export function tossFor(hawk: HawkProfile, goat: GoatProfile) {
   if (goat.weightKg > hawk.liftCapacityKg) return undefined;
-  const power = hawk.liftCapacityKg / defaultHawk.liftCapacityKg;
+  const power = hawk.liftCapacityKg / standardLiftCapacityKg;
   const load = (goat.weightKg - goatClasses.standard.weightKg) / hawk.liftCapacityKg;
   const liftDuration = Math.max(.31, .49 + .24 * load);
   const liftFactor = power * Math.max(.48, 1 - 1.18 * load);

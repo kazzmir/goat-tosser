@@ -670,21 +670,60 @@ kbd {
   position: absolute;
   right: 43px;
   bottom: 79px;
-  width: 146px;
-  padding: 7px;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.hawk-card {
+  width: 132px;
+  padding: 6px;
   border: 1px solid #d8ecab40;
   border-radius: 6px;
   background: #151f18eb;
   box-shadow: 0 8px 22px #15241950;
-  pointer-events: none;
+}
+.hawk-card.selected {
+  border-color: #d4f855a6;
+}
+.hawk-select {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-bottom: 7px;
+  padding: 0;
+  border: 1px solid #d8ecab36;
+  border-radius: 3px;
+  background: #19221b;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.hawk-select:hover:not(:disabled) {
+  border-color: var(--lime);
 }
 .hawk-portrait {
   display: block;
   width: 100%;
   height: auto;
-  margin-bottom: 8px;
-  border: 1px solid #d8ecab36;
-  border-radius: 3px;
+  border-radius: 2px;
+}
+.hawk-card:not(.selected) .hawk-portrait {
+  filter: grayscale(0.85);
+  opacity: 0.65;
+}
+.hawk-card:not(.selected) .stamina {
+  --lime: #a4ae9d;
+}
+.hawk-key {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  min-width: 15px;
+  padding: 1px 3px;
+  border: 1px solid #d8ecab56;
+  border-radius: 2px;
+  background: #151f18e6;
+  color: #e4eabd;
+  font: 9px var(--mono);
 }
 .stamina {
   color: #c8d0bf;
@@ -712,7 +751,7 @@ kbd {
   border-radius: 2px;
   background: linear-gradient(90deg, var(--lime) var(--fill, 100%), #35432f 0);
 }
-.stamina.low {
+.hawk-card.selected.low .stamina {
   --lime: #e7cea0;
 }
 .error {
@@ -867,11 +906,15 @@ dialog p {
   .hawk-hud {
     right: 22px;
     bottom: 68px;
-    width: 124px;
-    padding: 6px;
+    flex-direction: column;
+    gap: 4px;
   }
-  .hawk-portrait {
-    margin-bottom: 5px;
+  .hawk-card {
+    width: 108px;
+    padding: 4px;
+  }
+  .hawk-select {
+    margin-bottom: 4px;
   }
   .stamina {
     font-size: 8px;

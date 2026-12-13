@@ -90,7 +90,7 @@
         </div>
         <div class="scores">
           <div>
-            <strong id="tosses">00</strong><span class="total" id="toss-goal"> / 07</span
+            <strong id="tosses">00</strong><span class="total" id="toss-goal"> / 08</span
             ><small>GOATS TOSSED</small>
           </div>
           <div><strong id="shots">00</strong><small>SHOTS FIRED</small></div>
@@ -153,20 +153,21 @@
           ›
         </button>
       </div>
-      <div class="hawk-hud">
-        <img class="hawk-portrait" src="/hawk-portrait.svg" alt="Hawk portrait" width="160" height="98" />
-        <div class="stamina" id="stamina">
-          <div class="stamina-caption">
-            <span id="stamina-label">HAWK STAMINA</span>
-            <span id="stamina-readout" aria-hidden="true">3 / 3</span>
+      <div class="hawk-hud" id="hawk-hud" role="group" aria-label="Choose a hawk"></div>
+      <template id="hawk-card">
+        <div class="hawk-card">
+          <button class="hawk-select" type="button" aria-pressed="false">
+            <img class="hawk-portrait" alt="" width="160" height="98" />
+            <span class="hawk-key" aria-hidden="true"></span>
+          </button>
+          <div class="stamina">
+            <div class="stamina-caption" aria-hidden="true">
+              <span class="hawk-name"></span><span class="stamina-readout"></span>
+            </div>
+            <div class="stamina-track" role="meter" aria-valuemin="0"></div>
           </div>
-          <div
-            class="stamina-track" id="stamina-meter" role="meter"
-            aria-labelledby="stamina-label" aria-valuemin="0"
-            aria-valuemax="3" aria-valuenow="3"
-          ></div>
         </div>
-      </div>
+      </template>
       <div class="error" id="error" hidden>
         WebGL is unavailable. Enable hardware acceleration or try another
         browser.
@@ -214,13 +215,15 @@
       <p>
         Tan goats are light and fly highest, but earn only 5 points per meter
         of vertical drop. Ivory goats earn 10 and rust-colored heavy goats
-        earn 28. The charcoal giant needs a stronger hawk.
+        earn 28. Only Blackwing can lift the charcoal giant.
       </p>
       <p>
-        The hawk starts with three flights’ worth of stamina and recovers one
-        flight every five seconds while perched.
+        Click a hawk’s portrait or press <kbd>1</kbd> or <kbd>2</kbd> to switch
+        while perched. Redtail is faster and has three stamina bars. Blackwing
+        is stronger but slower and has two bars. Each hawk recovers one bar
+        every five seconds while perched.
       </p>
-      <p>Toss every goat your hawk can lift, then hit reset to restock the range.</p>
+      <p>Toss all eight goats, then hit reset to restock the range.</p>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
