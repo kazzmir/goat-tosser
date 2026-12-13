@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { createBirdPath, type MountainElevation } from './ambient-birds';
+import type { MountainElevation } from './ambient-birds';
+import { createMountainFlybyPath } from './mountain-flyby-path';
 
 export const santaBonus = 1000;
 const surface = (color: string, glow = 0) => new T.MeshStandardMaterial({
@@ -86,7 +87,7 @@ function createSleigh() {
 }
 
 type SantaCrossing = ReturnType<typeof createSleigh> & {
-  path: ReturnType<typeof createBirdPath>; offset: T.Vector3; time: number; laughed: boolean;
+  path: ReturnType<typeof createMountainFlybyPath>; offset: T.Vector3; time: number; laughed: boolean;
 };
 
 export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, height: (x: number, z: number) => number, random = Math.random) {
@@ -105,16 +106,7 @@ export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, h
     if (!crossing) {
       untilSanta -= dt;
       if (untilSanta > 0) return;
-      const path = createBirdPath(elevation, height, random, viewpoint);
-      let ridge = elevation.floor;
-      for (let i = 0; i <= 100; i++) {
-        const t = i / 100;
-        ridge = Math.max(ridge, height(T.MathUtils.lerp(path.start.x, path.end.x, t), T.MathUtils.lerp(path.start.z, path.end.z, t)));
-      }
-      // Fly in front of the upper slopes, not above the top edge of the default view.
-      const altitude = elevation.floor + (elevation.summit - elevation.floor) * (.81 + random() * .11);
-      path.start.y = path.end.y = Math.max(ridge + 3.1, altitude);
-      path.duration *= .88;
+      const path = createMountainFlybyPath(elevation, height, random, viewpoint, .81, .92, .88);
       const rig = createSleigh();
       rig.group.position.lerpVectors(path.start, path.end, .10);
       rig.group.lookAt(path.end);

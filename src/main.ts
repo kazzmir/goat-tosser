@@ -15,6 +15,7 @@ import { clockLabel, rangeRules } from './range-rules';
 import { createGoatWalk } from './goat-walk';
 import { createSnowfall } from './snowfall';
 import { createSantaFlyby, santaBonus } from './santa-flyby';
+import { createSupermanFlyby, supermanBonus } from './superman-flyby';
 import { createFrameMeter } from './frame-meter';
 import { backdropForRange } from './sky-backdrops';
 import './style.css';
@@ -168,6 +169,7 @@ function game() {
   const spot = createAimSpotlight(scene);
   const snowfall = createSnowfall(scene);
   const santa = createSantaFlyby(scene, elevationRange, height);
+  const superman = createSupermanFlyby(scene, elevationRange, height);
   const terrainRelief = elevationRange.summit - elevationRange.floor;
   const ambient = createAmbientBirds(scene, elevationRange, height);
   const rainbowTrail = createRainbowTrail(scene);
@@ -263,6 +265,7 @@ function game() {
     elevationRange.setNight(night);
     refreshBackdrop();
     spot.light.visible = night;
+    if (night) superman.reset();
     renderer.shadowMap.needsUpdate = true;
     portraitFill.intensity = night ? .44 : 1.65;
     portraitKey.intensity = night ? .9 : 2.55;
@@ -275,7 +278,8 @@ function game() {
     elevationRange.setSnow(snowy);
     snowfall.flakes.visible = snowy;
     refreshBackdrop();
-    if (!snowy) { santa.reset(); santaLaugh.pause(); }
+    if (snowy) superman.reset();
+    else { santa.reset(); santaLaugh.pause(); }
     snowButton.setAttribute('aria-pressed', String(snowy));
   }
   setNight(rangeNumber % 4 === 2);
@@ -314,7 +318,7 @@ function game() {
   let width = 1, viewHeight = 1, azimuth = .22, elevation = .245, wantedAzimuth = azimuth, wantedElevation = elevation;
   let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, totalPoints = 0, toastUntil = 0;
   let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'return' = 'ready';
-  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, rainbowLocked = false, santaLocked = false, returning = false;
+  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, rainbowLocked = false, santaLocked = false, supermanLocked = false, returning = false;
   let flightToss: ReturnType<typeof tossFor>;
   let tossView: { mount: T.Object3D; point: T.Vector3; subjectHeight: number; until?: number } | undefined;
   const launchOffset = 18, maxFlightDistance = defaultHawk.flightSpeed * 2.8;
@@ -369,6 +373,7 @@ function game() {
   scene.add(spray);
   const gibColors = ['#a6232d', '#7d161e', '#d33936', '#ee7357', '#c65351', '#bb7a6a'].map(c => new T.Color(c));
   const sleighColors = ['#8c221f', '#d6a153', '#603e2c', '#40191c'].map(c => new T.Color(c));
+  const costumeColors = ['#155bcc', '#d22032', '#ffca41'].map(c => new T.Color(c));
   const dummy = new T.Object3D();
   const bits: { p: T.Vector3; v: T.Vector3; size: number; spin: number; long: number; stainOnLanding: boolean }[] = [];
   const splatGeo = new T.CircleGeometry(1, 10);
@@ -543,7 +548,7 @@ function game() {
       h.bird.group.visible = false;
     }
     if (activeHawk.profile.limited) activateHawk(lastPermanentHawk);
-    ambient.collectRainbow(); santa.reset(); santaLaugh.pause(); rainbowTrail.clear(); lastBleat?.pause();
+    ambient.collectRainbow(); santa.reset(); superman.reset(); santaLaugh.pause(); rainbowTrail.clear(); lastBleat?.pause();
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
@@ -661,7 +666,7 @@ function game() {
   function selectTarget() {
     const ax = usePointerAim ? aim.x : .5, ay = usePointerAim ? aim.y : .52;
     const px = ax * width, py = ay * viewHeight;
-    let best = 34; locked = undefined; rainbowLocked = false; santaLocked = false;
+    let best = 34; locked = undefined; rainbowLocked = false; santaLocked = false; supermanLocked = false;
     for (const g of goats) {
       if (!g.alive || g === grabbed) continue;
       v.copy(g.group.position).y += 1.27 * g.profile.size;
@@ -688,6 +693,13 @@ function game() {
         santaLocked = Math.hypot(x - px, y - py) < best;
         if (santaLocked) { locked = undefined; rainbowLocked = false; }
       }
+    } else if (superman.aimPoint(0, v) && visible(v)) {
+      target.copy(v).project(camera);
+      if (target.z >= -1 && target.z <= 1 && Math.abs(target.x) < .97 && Math.abs(target.y) < .94) {
+        const x = (.5 + target.x * .5) * width, y = (.5 - target.y * .5) * viewHeight;
+        supermanLocked = Math.hypot(x - px, y - py) < best;
+        if (supermanLocked) { locked = undefined; rainbowLocked = false; }
+      }
     }
     return { ax, ay, px, py };
   }
@@ -704,8 +716,9 @@ function game() {
     camera.getWorldDirection(forward); right.crossVectors(forward, worldUp).normalize(); up.crossVectors(right, forward).normalize();
     origin.copy(ray.ray.origin).addScaledVector(ray.ray.direction, launchOffset).addScaledVector(up, -3).addScaledVector(right, 2.8);
     const rare = ambient.rainbow;
-    if (santaLocked && santa.aimPoint(0, aimPoint)) {
-      for (let i = 0; i < 3; i++) santa.aimPoint(aimPoint.distanceTo(origin) / profile.flightSpeed, aimPoint);
+    const featured = supermanLocked ? superman : santaLocked ? santa : undefined;
+    if (featured?.aimPoint(0, aimPoint)) {
+      for (let i = 0; i < 3; i++) featured.aimPoint(aimPoint.distanceTo(origin) / profile.flightSpeed, aimPoint);
     } else if (rainbowLocked && rare) {
       let travel = rare.group.position.distanceTo(origin) / profile.flightSpeed;
       for (let i = 0; i < 3; i++) {
@@ -804,6 +817,18 @@ function game() {
           for (const deer of crash.reindeer) spawnBurst(deer, { count: 43, scale: .98, drift: crash.drift });
           addPoints(santaBonus);
           recallHawk(`SANTA BONUS · +${santaBonus.toLocaleString('en-US')} PTS`, 'land');
+          return;
+        }
+      }
+      if (superman.aimPoint(0, target) && segment.closestPointToPoint(target, true, v).distanceToSquared(target) < 1.85 ** 2) {
+        const crash = superman.claim();
+        if (crash) {
+          pos.copy(v);
+          bits.length = 0;
+          spawnBurst(crash.point, { count: 104, scale: 1.28, drift: crash.drift });
+          spawnBurst(crash.point, { count: 30, scale: .86, colors: costumeColors, drift: crash.drift });
+          addPoints(supermanBonus);
+          recallHawk(`SUPERMAN BONUS · +${supermanBonus.toLocaleString('en-US')} PTS`, 'land');
           return;
         }
       }
@@ -928,6 +953,7 @@ function game() {
     if (!rangeFinished) {
       ambient.update(dt, camera.position, rules.upgrades);
       santa.update(dt, snowfall.flakes.visible, camera.position);
+      superman.update(dt, !nightMode && !snowfall.flakes.visible, camera.position);
       updateFlight(dt);
     }
     updateReturn(dt);
@@ -965,10 +991,11 @@ function game() {
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
     reticle.style.visibility = rangeFinished || riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
     const blocked = Boolean(locked && !tossWithActiveHawk(locked));
-    reticle.classList.toggle('locked', Boolean(locked) || rainbowLocked || santaLocked);
+    reticle.classList.toggle('locked', Boolean(locked) || rainbowLocked || santaLocked || supermanLocked);
     reticle.classList.toggle('rainbow-lock', rainbowLocked);
     reticle.classList.toggle('blocked', blocked);
     targetLabel.textContent = phase !== 'ready' ? ''
+      : supermanLocked ? 'SUPERMAN · +1,500 PTS'
       : santaLocked ? 'SANTA · +1,000 PTS'
       : rainbowLocked ? 'RAINBOW BIRD · IN RANGE'
       : locked ? `G-${pad(locked.index + 1)} · ${locked.profile.weightKg} KG · ${blocked ? 'TOO HEAVY' : locked.profile.name.toUpperCase()}` : '';
