@@ -43,7 +43,7 @@ test('Hawk View shows the perched overlay and switches to the onboard view in fl
   const overlay = page.locator('#hawk-overlay'), markers = page.locator('#markers');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(overlay).toBeHidden();
-  await toggle.click();
+  await page.keyboard.press('h');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(overlay).toBeVisible();
   expect(await overlay.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

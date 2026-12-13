@@ -73,9 +73,12 @@ function game() {
   const hawkBodyLayer = 1;
   camera.layers.enable(hawkBodyLayer);
   let hawkView = false;
-  hawkViewButton.addEventListener('click', event => {
+  function toggleHawkView() {
     hawkView = !hawkView;
     hawkViewButton.setAttribute('aria-pressed', String(hawkView));
+  }
+  hawkViewButton.addEventListener('click', event => {
+    toggleHawkView();
     if (event.detail > 0) viewport.focus({ preventScroll: true });
   });
   const portrait = new T.Scene(), portraitCamera = new T.PerspectiveCamera(41, 1, .25, 20);
@@ -354,6 +357,7 @@ function game() {
   el('orbit-right').addEventListener('click', () => orbit(.29));
   window.addEventListener('keydown', e => {
     if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!e.repeat && e.key.toLowerCase() === 'h') { e.preventDefault(); toggleHawkView(); }
     if (!e.repeat && /^[1-9]$/.test(e.key)) selectHawk(Number(e.key) - 1);
     if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('button, a'))) { e.preventDefault(); launch(); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); orbit(e.key === 'ArrowLeft' ? -.12 : .12); }
