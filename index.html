@@ -106,6 +106,10 @@
           <span>TOTAL SCORE</span>
           <span><strong id="total-score">0</strong> PTS</span>
         </div>
+        <div class="range-clock">
+          <div><small>TIME LEFT</small><time id="range-timer" role="timer">2:00</time></div>
+          <div><small>SCORE TARGET</small><strong id="range-target">650</strong></div>
+        </div>
         <div class="ready" id="status" role="status">
           <span></span><b>HAWK READY</b>
         </div>
@@ -122,7 +126,9 @@
           <strong id="range-final-score">0</strong>
           <small>TOTAL POINTS</small>
         </div>
-        <button id="next-range" type="button">NEXT RANGE <span aria-hidden="true">↗</span></button>
+        <p id="range-result" class="range-result"></p>
+        <button id="next-range" type="button" hidden>NEXT RANGE <span aria-hidden="true">↗</span></button>
+        <button id="retry-range" type="button" hidden>RETRY RANGE <span aria-hidden="true">↻</span></button>
       </section>
       <div id="reticle" class="reticle" aria-hidden="true">
         <div></div>
@@ -255,11 +261,11 @@
         recovers one bar in 5 seconds and Blackwing takes 6.25 seconds.
       </p>
       <p>
-        Hit a rare rainbow bird to unlock two Rainbow Hawk flights. Select it
-        from its portrait or press <kbd>3</kbd> once your hawk is perched.
+        Redtail starts alone. From Range 03, Blackwing joins the roster and
+        hitting a rare rainbow bird unlocks two Rainbow Hawk flights (<kbd>3</kbd>).
       </p>
       <p>Press <kbd>H</kbd> or click Hawk View beside the portraits to see through your hawk’s eyes during flight.</p>
-      <p>Toss all eight goats to unlock the next range, or hit reset to try this one again. In night ranges, aim the spotlight with your reticle.</p>
+      <p>A range ends when time runs out or all goats are tossed. Meet the score target to advance, or retry the range. In night ranges, aim the spotlight with your reticle.</p>
       <p><a href="./audio/CREDITS.md" target="_blank" rel="noopener">Audio credits</a></p>
       <button type="button" class="developer-toggle" id="developer-mode" aria-controls="developer-tools" aria-pressed="false">Developer mode</button>
     </dialog>

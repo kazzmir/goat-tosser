@@ -11,6 +11,7 @@ import { createRainbowTrail } from './rainbow-trail';
 import { aimHawkCamera, placeHawkCamera } from './hawk-view';
 import { createAimSpotlight } from './night-light';
 import { createWindAmbience } from './wind-ambience';
+import { clockLabel, rangeRules } from './range-rules';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -22,9 +23,12 @@ const sound = el<HTMLButtonElement>('sound');
 const volumeSlider = el<HTMLInputElement>('sound-volume'), volumeValue = el('volume-value');
 const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
 const rangeClear = el('range-clear'), finalScore = el('range-final-score'), nextRange = el<HTMLButtonElement>('next-range');
+const rangeTimer = el('range-timer'), rangeResult = el('range-result'), retryRange = el<HTMLButtonElement>('retry-range');
 const requestedRange = Number(new URLSearchParams(location.search).get('range'));
 const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 && requestedRange < Number.MAX_SAFE_INTEGER ? requestedRange : 1;
+const rules = rangeRules(rangeNumber);
 document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
+el('range-target').textContent = rules.targetScore.toLocaleString('en-US');
 let audio: AudioContext | undefined, masterBus: GainNode | undefined;
 const wind = createWindAmbience(`${import.meta.env.BASE_URL}audio/mountain-wind.mp3`);
 const soundSetting = 'goat-tosser.sound', volumeSetting = 'goat-tosser.volume';
@@ -171,7 +175,7 @@ function game() {
   const portrait = new T.Scene(), portraitCamera = new T.PerspectiveCamera(41, 1, .25, 20);
   const cardTemplate = el<HTMLTemplateElement>('hawk-card');
   const hud = el('hawk-hud');
-  const roster = hawkProfiles.map((profile, index) => {
+  const roster = (rules.upgrades ? hawkProfiles : [defaultHawk]).map((profile, index) => {
     const bird = profile.appearance === 'rainbow' ? createRainbowBird() : hawk(profile.appearance);
     const idle = createIdleHawk(profile.appearance);
     bird.group.visible = false; idle.group.visible = index === 0;
@@ -203,7 +207,8 @@ function game() {
     return { index, profile, bird, idle, card, button, stamina, meter, bars, readout, lastStamina: -1 };
   });
   let activeHawk = roster[0], lastPermanentHawk = activeHawk;
-  const bonusHawk = roster.find(h => h.profile.limited)!;
+  const bonusHawk = roster.find(h => h.profile.limited);
+  let rangeFinished = false, deadline = Infinity;
   const portraitKey = new T.DirectionalLight('#ffe3b6', 2.55);
   const portraitRim = new T.DirectionalLight('#ccdfe0', 1.25);
   portraitKey.position.set(-5, 8, 4);
@@ -271,7 +276,7 @@ function game() {
   const starts = lineup.map(([angle, radius, kind]) => [
     rangeNumber === 1 ? angle : angle + (placement() - .5) * .35,
     rangeNumber === 1 ? radius : radius + (placement() - .5) * 8,
-    kind,
+    kind === 'giant' && !rules.upgrades ? 'standard' : kind,
   ] as const);
   type Goat = ReturnType<typeof goat> & {
     angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean;
@@ -318,13 +323,13 @@ function game() {
 
   function selectHawk(index: number) {
     const next = roster[index];
-    if (!next || next === activeHawk || activeHawk.bird.group.visible || dialog.open) return;
+    if (rangeFinished || !next || next === activeHawk || activeHawk.bird.group.visible || dialog.open) return;
     if (next.profile.limited && next.stamina.available(performance.now()) < 1) return;
     activateHawk(next);
   }
 
   function updateStamina(now = performance.now()) {
-    const swappingLocked = activeHawk.bird.group.visible;
+    const swappingLocked = rangeFinished || activeHawk.bird.group.visible;
     for (const h of roster) {
       const available = h.stamina.available(now), flights = Math.floor(available);
       const recovering = !h.profile.limited && !h.bird.group.visible && flights === 0;
@@ -346,7 +351,7 @@ function game() {
       if (h.meter.getAttribute('aria-valuetext') !== valueText) h.meter.setAttribute('aria-valuetext', valueText);
       if (h === activeHawk) {
         status.classList.toggle('busy', phase !== 'ready' || recovering);
-        if (phase === 'ready' && tosses < tossGoal) {
+        if (!rangeFinished && phase === 'ready') {
           const text = recovering ? 'RECOVERING STAMINA' : 'HAWK READY';
           if (statusText.textContent !== text) statusText.textContent = text;
         }
@@ -356,8 +361,55 @@ function game() {
 
   function setPhase(next: typeof phase, text: string) {
     phase = next; phaseStart = current;
-    if (next !== 'ready' || tosses === tossGoal) statusText.textContent = text;
+    if (next !== 'ready' || rangeFinished) statusText.textContent = text;
     updateStamina();
+  }
+
+  function showClock(seconds: number) {
+    const label = clockLabel(seconds);
+    if (rangeTimer.textContent !== label) rangeTimer.textContent = label;
+    rangeTimer.classList.toggle('urgent', seconds <= 15);
+  }
+
+  function finishRange(timedOut: boolean) {
+    if (rangeFinished) return;
+    rangeFinished = true;
+    const heading = timedOut ? 'TIME’S UP' : 'RANGE CLEARED';
+    if (timedOut) {
+      showClock(0);
+      activeHawk.bird.group.visible = false;
+      activeHawk.stamina.perch(performance.now());
+      returning = false; tossView = undefined; flightToss = undefined;
+      if (grabbed) {
+        const p = grabbed.group.position;
+        p.y = height(p.x, p.z);
+        grabbed.group.rotation.x = grabbed.group.rotation.z = 0;
+        grabbed.shade.visible = true;
+        grabbed = undefined;
+      }
+      streak.visible = false; rainbowTrail.clear();
+      lastBleat?.pause();
+    }
+    setPhase('ready', heading);
+    scoreReveal.hide();
+    toastUntil = 0; toast.classList.remove('show');
+    el('range-clear-heading').textContent = heading;
+    finalScore.textContent = totalScore.textContent;
+    const qualified = totalPoints >= rules.targetScore;
+    rangeResult.textContent = qualified
+      ? `TARGET MET · ${rules.targetScore.toLocaleString('en-US')} PTS`
+      : `${(rules.targetScore - totalPoints).toLocaleString('en-US')} MORE POINTS NEEDED`;
+    nextRange.hidden = !qualified;
+    retryRange.hidden = qualified;
+    rangeClear.hidden = false;
+    (qualified ? nextRange : retryRange).focus({ preventScroll: true });
+  }
+
+  function updateRangeClock(now: number) {
+    if (rangeFinished) return;
+    const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+    showClock(seconds);
+    if (seconds === 0) finishRange(true);
   }
 
   function notify(text: string) {
@@ -408,6 +460,8 @@ function game() {
     current = 0; shots = 0; tosses = 0; totalPoints = 0; grabbed = undefined; locked = undefined; returning = false;
     flightToss = undefined; tossView = undefined;
     const now = performance.now();
+    rangeFinished = false; deadline = now + rules.seconds * 1000;
+    showClock(rules.seconds);
     for (const h of roster) {
       h.stamina.reset(now, h.profile.limited ? 0 : h.stamina.capacity);
       h.bird.group.visible = false;
@@ -427,8 +481,9 @@ function game() {
     if (!initial) notify('RANGE RESTOCKED');
   }
   el('reset').addEventListener('click', () => reset());
+  retryRange.addEventListener('click', () => { reset(); viewport.focus({ preventScroll: true }); });
   nextRange.addEventListener('click', () => {
-    if (tosses !== tossGoal) return;
+    if (!rangeFinished || totalPoints < rules.targetScore) return;
     const url = new URL(location.href);
     url.searchParams.set('range', String(rangeNumber + 1));
     location.assign(url);
@@ -547,7 +602,9 @@ function game() {
 
   function launch() {
     const { stamina, bird, profile } = activeHawk;
-    if (phase !== 'ready' || tosses === tossGoal || dialog.open || !stamina.launch(performance.now())) return;
+    const now = performance.now();
+    updateRangeClock(now);
+    if (rangeFinished || phase !== 'ready' || dialog.open || !stamina.launch(now)) return;
     touchAim = undefined; tossView = undefined;
     const { ax, ay } = selectTarget();
     ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
@@ -579,7 +636,7 @@ function game() {
   }
 
   function readyHawk() {
-    setPhase('ready', tosses === tossGoal ? 'RANGE CLEARED' : 'HAWK READY');
+    if (!rangeFinished) setPhase('ready', 'HAWK READY');
   }
 
   function recallHawk(message?: string, sound: 'miss' | 'bonus' = 'miss') {
@@ -640,8 +697,8 @@ function game() {
       if (rare && segment.closestPointToPoint(rare.group.position, true, v).distanceToSquared(rare.group.position) < 3.6 ** 2) {
         pos.copy(v);
         ambient.collectRainbow();
-        bonusHawk.stamina.reset(performance.now());
-        recallHawk('RAINBOW HAWK UNLOCKED · 2 FLIGHTS', 'bonus');
+        bonusHawk?.stamina.reset(performance.now());
+        recallHawk(bonusHawk ? 'RAINBOW HAWK UNLOCKED · 2 FLIGHTS' : 'RAINBOW HAWK AVAILABLE FROM RANGE 03', 'bonus');
         return;
       }
       for (const g of goats) {
@@ -704,15 +761,10 @@ function game() {
         p.y = ground; spawnBurst(p);
         grabbed.alive = false; model.visible = false; grabbed = undefined; flightToss = undefined;
         tosses++; tossesLabel.textContent = pad(tosses); cue('land');
-        if (returning) setPhase('return', 'RECALLING HAWK');
-        else readyHawk();
-        if (tosses === tossGoal) {
-          scoreReveal.hide();
-          toastUntil = 0; toast.classList.remove('show');
-          finalScore.textContent = totalScore.textContent;
-          rangeClear.hidden = false;
-          nextRange.focus({ preventScroll: true });
-        } else {
+        if (tosses === tossGoal) finishRange(false);
+        else {
+          if (returning) setPhase('return', 'RECALLING HAWK');
+          else readyHawk();
           scoreReveal.show(points, theoreticalMaximum);
           notify('DIRECT HIT · GOAT TOSSED');
         }
@@ -746,16 +798,19 @@ function game() {
     camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * distance, 23 + Math.sin(elevation) * distance, Math.cos(azimuth) * Math.cos(elevation) * distance);
     camera.lookAt(0, camera.aspect < 1 ? 29 : 25, 0); camera.updateMatrixWorld();
     bearing.textContent = `${String((Math.round(T.MathUtils.radToDeg(azimuth)) % 360 + 360) % 360).padStart(3, '0')}°`;
+    updateRangeClock(performance.now());
     for (const g of goats) {
-      if (!g.alive || g === grabbed) continue;
+      if (rangeFinished || !g.alive || g === grabbed) continue;
       g.angle += dt * g.speed;
       goatPoint(g, 0, g.group.position);
       g.group.rotation.y = Math.atan2(Math.cos(g.angle) * g.speed, -Math.sin(g.angle) * g.speed);
       g.shade.visible = true; g.shade.position.copy(g.group.position).y += .075;
       g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * .33; });
     }
-    ambient.update(dt, camera.position);
-    updateFlight(dt);
+    if (!rangeFinished) {
+      ambient.update(dt, camera.position, rules.upgrades);
+      updateFlight(dt);
+    }
     updateReturn(dt);
     const flying = activeHawk.bird.group.visible;
     if (tossView?.until !== undefined && current >= tossView.until) tossView = undefined;
@@ -786,7 +841,7 @@ function game() {
     if (spotTarget) spot.aimAt(camera.position, spotTarget);
     else spot.point(camera, ax * 2 - 1, 1 - ay * 2);
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
-    reticle.style.visibility = riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
+    reticle.style.visibility = rangeFinished || riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
     const blocked = Boolean(locked && !tossWithActiveHawk(locked));
     reticle.classList.toggle('locked', Boolean(locked) || rainbowLocked);
     reticle.classList.toggle('rainbow-lock', rainbowLocked);

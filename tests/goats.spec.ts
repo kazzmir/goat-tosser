@@ -26,7 +26,7 @@ test('change hawks while perched and lift the giant with Blackwing', async ({ pa
   test.setTimeout(65_000);
   await page.setViewportSize({ width: 960, height: 660 });
   await installGoatAimProbe(page);
-  await page.goto('/');
+  await page.goto('/?range=3');
   await expect.poll(() => goatOnScreen(page, 4)).toBe(true);
   const redtailButton = page.getByRole('button', { name: 'Select Redtail' });
   const blackwingButton = page.getByRole('button', { name: 'Select Blackwing' });

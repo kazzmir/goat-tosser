@@ -356,6 +356,29 @@ h2 {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.range-clock {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid #d8ecab25;
+}
+.range-clock div:last-child { text-align: right; }
+.range-clock small {
+  display: block;
+  margin-bottom: 4px;
+  color: #b0bbab;
+  white-space: nowrap;
+  font-size: 8px;
+}
+.range-clock time,
+.range-clock strong {
+  color: var(--lime);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.range-clock time.urgent { color: #ffc095; }
 .ready {
   border-top: 1px solid #d8ecab25;
   padding: 10px 12px;
@@ -458,8 +481,15 @@ h2 {
   font: 500 12px var(--mono);
   letter-spacing: 0.09em;
 }
+.range-clear button[hidden] { display: none; }
 .range-clear button:hover {
   background: #e5ff99;
+}
+.range-result {
+  margin: 0 0 15px;
+  color: #c6d3b8;
+  font: 10px var(--mono);
+  letter-spacing: 0.05em;
 }
 .score-reveal-caption,
 .score-reveal-unit {
@@ -996,8 +1026,12 @@ dialog p {
   }
   .score-reveal,
   .range-clear {
-    top: 171px;
+    top: 204px;
   }
+  .range-clock { padding: 6px 7px; }
+  .range-clock small { font-size: 7px; }
+  .range-clock time,
+  .range-clock strong { font-size: 12px; }
   .range-clear {
     width: min(270px, calc(100% - 36px));
     padding: 17px 16px 15px;

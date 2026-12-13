@@ -2,6 +2,14 @@ import { expect, test } from '@playwright/test';
 import { Scene } from 'three';
 import { height, landscape } from '../src/world';
 import { aimAtGoat, installGoatAimProbe, mainScript } from './goat-aim';
+import { rangeRules } from '../src/range-rules';
+
+test('range targets rise, time has a floor, and hawks unlock on Range 03', () => {
+  expect(rangeRules(1)).toEqual({ seconds: 120, targetScore: 650, upgrades: false });
+  expect(rangeRules(2)).toEqual({ seconds: 112, targetScore: 725, upgrades: false });
+  expect(rangeRules(3)).toEqual({ seconds: 104, targetScore: 800, upgrades: true });
+  expect(rangeRules(30)).toEqual({ seconds: 60, targetScore: 1300, upgrades: true });
+});
 
 test('the next range has different, repeatable terrain', () => {
   const samples = () => [height(0, 0), height(-16, -6), height(21, -12), height(11, 26)];
@@ -52,7 +60,42 @@ test('clearing the range shows the final total and advances to a fresh range', a
   await expect(page.getByRole('button', { name: 'Enable sound' })).toHaveAttribute('aria-pressed', 'false');
   await expect(slider).toHaveValue('99');
   await expect(page.locator('.intro [data-range-number]')).toHaveText('02');
+  await expect(page.locator('#range-target')).toHaveText('725');
+  await expect(page.getByRole('button', { name: 'Select Blackwing' })).toHaveCount(0);
   await expect(page.locator('#total-score')).toHaveText('0');
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(summary).toBeHidden();
 });
+
+for (const score of [0, 650]) {
+  test(`the timer ends the range and ${score === 650 ? 'allows advancement at the target' : 'requires a retry below the target'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 680 });
+    await page.clock.install();
+    await installGoatAimProbe(page, source => source.replace('reset(true);', `reset(true); totalPoints = ${score}; totalScore.textContent = '${score}';`));
+    await page.goto('/');
+    const timer = page.getByRole('timer');
+    await expect(timer).toHaveText('2:00');
+    await expect(page.getByRole('button', { name: /^Select / })).toHaveCount(1);
+    await aimAtGoat(page, 4);
+    await expect(page.locator('#target-label')).toContainText('50 KG · STANDARD');
+    await page.clock.fastForward(120_000);
+    await expect(timer).toHaveText('0:00');
+    const summary = page.getByRole('region', { name: 'Time’s up' });
+    await expect(summary).toBeVisible();
+    await expect(page.locator('#range-final-score')).toHaveText(String(score));
+    await page.mouse.click(700, 385);
+    await expect(page.locator('#shots')).toHaveText('00');
+    const next = page.getByRole('button', { name: 'Next range' });
+    const retry = page.getByRole('button', { name: 'Retry range' });
+    if (score === 650) {
+      await expect(next).toBeVisible();
+      await expect(retry).toBeHidden();
+    } else {
+      await expect(next).toBeHidden();
+      await expect(retry).toBeVisible();
+      await retry.click();
+      await expect(summary).toBeHidden();
+      await expect(timer).toHaveText('2:00');
+    }
+  });
+}

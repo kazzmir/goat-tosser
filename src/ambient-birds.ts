@@ -100,7 +100,7 @@ export function createAmbientBirds(scene: T.Scene, elevation: MountainElevation,
     return true;
   }
 
-  function update(dt: number, viewpoint: T.Vector3) {
+  function update(dt: number, viewpoint: T.Vector3, rareEnabled = true) {
     for (let i = birds.length - 1; i >= 0; i--) {
       const bird = birds[i];
       bird.time += dt;
@@ -129,7 +129,7 @@ export function createAmbientBirds(scene: T.Scene, elevation: MountainElevation,
         rainbow.wingPivots[0].rotation.z = -flap;
         rainbow.wingPivots[1].rotation.z = flap;
       }
-    } else {
+    } else if (rareEnabled) {
       untilRainbow -= dt;
       if (untilRainbow <= 0) return spawnRainbow(viewpoint);
     }

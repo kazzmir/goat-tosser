@@ -72,7 +72,7 @@ test('hitting a rainbow bird unlocks a selectable hawk with two charges', async 
     const lock = 'rainbowLocked = Math.hypot(x - px, y - py) < best;';
     await route.fulfill({ response, body: source.replace(lock, `window.__rainbowAim = [x, y]; ${lock}`) });
   });
-  await page.goto('/');
+  await page.goto('/?range=3');
   const bonus = page.getByRole('button', { name: 'Select Rainbow' });
   await expect(bonus).toBeHidden();
   await expect(page.locator('#markers, .marker')).toHaveCount(0);
