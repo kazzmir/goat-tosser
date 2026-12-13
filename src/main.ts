@@ -24,7 +24,16 @@ const requestedRange = Number(new URLSearchParams(location.search).get('range'))
 const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 && requestedRange < Number.MAX_SAFE_INTEGER ? requestedRange : 1;
 document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
 let audio: AudioContext | undefined;
-let muted = true;
+const soundSetting = 'goat-tosser.sound';
+let muted = false;
+try { muted = localStorage.getItem(soundSetting) === 'off'; }
+catch { /* Sound remains on if storage is unavailable. */ }
+
+function unlockSynth() {
+  if (typeof AudioContext === 'undefined') return;
+  audio ??= new AudioContext();
+  if (audio.state !== 'running') void audio.resume().catch(() => {});
+}
 function recording(file: string, volume: number) {
   const clip = new Audio(`${import.meta.env.BASE_URL}audio/${file}`);
   clip.preload = 'auto';
@@ -44,6 +53,7 @@ function nextSplat() {
 function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
   if (muted) return;
   if (kind === 'launch' || kind === 'land') {
+    if (kind === 'launch') unlockSynth();
     const clip = kind === 'launch' ? hawkCry : nextSplat();
     clip.currentTime = 0;
     void clip.play().catch(() => {});
@@ -61,14 +71,20 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
   osc.connect(volume).connect(audio.destination); osc.start(t); osc.stop(t + length + .01);
 }
 
-sound.addEventListener('click', () => {
-  muted = !muted;
-  if (!muted) { audio ??= new AudioContext(); void audio.resume().catch(() => {}); }
-  else { hawkCry.pause(); goatSplats.forEach(clip => clip.pause()); }
+function renderSoundSetting() {
   sound.setAttribute('aria-pressed', String(!muted));
   sound.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound');
   sound.querySelector('span')!.textContent = muted ? 'SOUND OFF' : 'SOUND ON';
   el('sound-waves').setAttribute('d', muted ? 'm16 10 4 4m0-4-4 4' : 'M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12');
+}
+renderSoundSetting();
+sound.addEventListener('click', () => {
+  muted = !muted;
+  try { localStorage.setItem(soundSetting, muted ? 'off' : 'on'); }
+  catch { /* The toggle still works when storage is unavailable. */ }
+  if (muted) { hawkCry.pause(); goatSplats.forEach(clip => clip.pause()); }
+  else unlockSynth();
+  renderSoundSetting();
 });
 el('help').addEventListener('click', () => dialog.showModal());
 el('close-help').addEventListener('click', () => dialog.close());
