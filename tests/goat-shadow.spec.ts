@@ -20,6 +20,16 @@ test('the terrain accepts a real sun shadow projected along the directional ligh
   expect(shadow.x).toBeCloseTo(source.x, 8);
   expect(shadow.y).toBeCloseTo(source.y, 8);
   expect(shadow.z).toBeGreaterThan(source.z);
+
+  const hawk = new Vector3(-60, 59, 71);
+  range.focusSunShadow(hoof, hawk);
+  scene.updateMatrixWorld();
+  sun.shadow.updateMatrices(sun);
+  for (const caster of [hoof, hawk]) {
+    const projected = caster.clone().project(sun.shadow.camera);
+    expect(Math.abs(projected.x)).toBeLessThan(1);
+    expect(Math.abs(projected.y)).toBeLessThan(1);
+  }
 });
 
 test('the goat casts a shadow from pickup until landing', async ({ page }) => {
@@ -43,4 +53,30 @@ test('the goat casts a shadow from pickup until landing', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as ShadowProbe).__goatShadows)).toEqual({ lift: cast, fall: cast });
   await expect(page.locator('#tosses')).toHaveText('01');
   await expect.poll(() => page.evaluate(() => (window as ShadowProbe).__goatShadowCleared)).toBe(true);
+});
+
+test('the flying hawk still casts a terrain shadow in Hawk View', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 660 });
+  await page.route('**/src/main.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const draw = 'renderer.render(scene, view);';
+    const probe = `${draw}
+      if (flying && view === hawkCamera) {
+        const sun = scene.getObjectByName('sunlight');
+        const hawkPart = activeHawk.bird.group.children.find(part => part.castShadow);
+        window.__hawkShadow = {
+          active: Boolean(hawkPart && sun.shadow.map),
+          hiddenFromView: Boolean(hawkPart && !hawkPart.layers.test(view.layers)),
+          includedInShadow: Boolean(hawkPart && hawkPart.layers.test(sun.shadow.camera.layers)),
+        };
+      }`;
+    await route.fulfill({ response, body: source.replace(draw, probe) });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Hawk View' }).click();
+  const box = (await page.locator('#viewport').boundingBox())!;
+  await page.mouse.click(box.x + box.width * .45, box.y + box.height * .32);
+  await expect.poll(() => page.evaluate(() => (window as Window & { __hawkShadow?: Record<string, boolean> }).__hawkShadow))
+    .toEqual({ active: true, hiddenFromView: true, includedInShadow: true });
 });

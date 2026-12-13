@@ -182,6 +182,9 @@ function game() {
   const hawkCamera = new T.PerspectiveCamera(65, 1, .10, 355);
   const hawkBodyLayer = 1;
   camera.layers.enable(hawkBodyLayer);
+  // Light cameras include the hawk even when Hawk View hides its body.
+  elevationRange.sunShadowLayers.enable(hawkBodyLayer);
+  spot.light.shadow.camera.layers.enable(hawkBodyLayer);
   let hawkView = false;
   function toggleHawkView() {
     hawkView = !hawkView;
@@ -198,7 +201,10 @@ function game() {
     const bird = profile.appearance === 'rainbow' ? createRainbowBird() : hawk(profile.appearance);
     const idle = createIdleHawk(profile.appearance);
     bird.group.visible = false; idle.group.visible = index === 0;
-    bird.group.traverse(part => part.layers.set(hawkBodyLayer));
+    bird.group.traverse(part => {
+      part.layers.set(hawkBodyLayer);
+      if (part instanceof T.Mesh) part.castShadow = true;
+    });
     scene.add(bird.group); portrait.add(idle.group);
     const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
     card.classList.toggle('bonus', Boolean(profile.limited));
@@ -421,6 +427,7 @@ function game() {
     if (timedOut) {
       showClock(0);
       activeHawk.bird.group.visible = false;
+      renderer.shadowMap.needsUpdate = true;
       activeHawk.stamina.perch(performance.now());
       returning = false; tossView = undefined; flightToss = undefined;
       if (grabbed) {
@@ -730,6 +737,7 @@ function game() {
     const distance = home.distanceTo(pos), step = profile.returnSpeed * dt;
     if (distance <= step + .5) {
       returning = false; bird.group.visible = false;
+      renderer.shadowMap.needsUpdate = true;
       const now = performance.now();
       stamina.perch(now);
       if (profile.limited && stamina.available(now) < 1) activateHawk(lastPermanentHawk);
@@ -949,8 +957,11 @@ function game() {
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
     snowfall.update(dt, time / 1000, view.position, viewHeight * renderer.getPixelRatio(), nightMode);
     updateSantaAudio(view);
-    if (grabbed) {
-      if (!nightMode) elevationRange.focusSunShadow(grabbed.group.position);
+    if (flying || grabbed) {
+      if (!nightMode) {
+        if (flying) elevationRange.focusSunShadow(activeHawk.bird.group.position, grabbed?.group.position);
+        else if (grabbed) elevationRange.focusSunShadow(grabbed.group.position);
+      }
       renderer.shadowMap.needsUpdate = true;
     }
     renderer.clear();

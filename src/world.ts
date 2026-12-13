@@ -260,15 +260,22 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
   function setNight(enabled: boolean) {
     night = enabled; sun.castShadow = !enabled; refreshLighting();
   }
-  function focusSunShadow(point: T.Vector3) {
-    // Translate the light and its target together, keeping the sun's direction fixed.
-    sun.position.copy(point).add(sunOffset);
+  function focusSunShadow(point: T.Vector3, other?: T.Vector3) {
+    // Follow both casters during a toss without changing the direction of sunlight.
     sun.target.position.copy(point);
+    if (other) sun.target.position.lerp(other, .5);
+    sun.position.copy(sun.target.position).add(sunOffset);
+    const extent = 19 + (other ? point.distanceTo(other) * .5 : 0);
+    const camera = sun.shadow.camera;
+    if (camera.right !== extent) {
+      Object.assign(camera, { left: -extent, right: extent, top: extent, bottom: -extent });
+      camera.updateProjectionMatrix();
+    }
   }
   function setSnow(enabled: boolean) {
     snowy = enabled; ground.setSnow(enabled); frostTrees(enabled); refreshLighting();
   }
-  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight, setSnow, focusSunShadow };
+  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight, setSnow, focusSunShadow, sunShadowLayers: sun.shadow.camera.layers };
 }
 
 const white = flat('#f3e6ce');
