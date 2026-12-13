@@ -22,6 +22,12 @@ test('range and developer lighting select the appropriate illustrated skies', as
   await page.getByRole('button', { name: 'Daylight', exact: true }).click();
   await page.getByRole('button', { name: 'Snow', exact: true }).click();
   await expect(page.locator('.sky')).toHaveCSS('background-image', /alpine\.svg/);
+  const nextBackdrop = page.getByRole('button', { name: 'Change Background' });
+  for (const file of ['alpine-day-glacier.svg', 'alpine-day-gold.svg', 'alpine.svg']) {
+    await nextBackdrop.click();
+    await expect(page.locator('.sky')).toHaveCSS('background-image', new RegExp(`${file.replace('.', '\\.')}"?\\)$`));
+  }
+  await expect(page.locator('#range')).toHaveAttribute('data-weather', 'clear');
   const valid = await page.evaluate(async (files) => Promise.all(files.map(async file => {
     const response = await fetch(`/${file}`);
     if (!response.ok) return false;

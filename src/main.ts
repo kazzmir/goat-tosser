@@ -250,8 +250,10 @@ function game() {
   let developerMode = false, nightMode = false;
   let nightAnchor: T.Vector3 | undefined;
   const sky = range.querySelector<HTMLElement>('.sky')!;
+  const backdropOffsets = { daylight: 0, night: 0, snow: 0 };
+  const backdropMode = () => nightMode ? 'night' : snowfall.flakes.visible ? 'snow' : 'daylight';
   function refreshBackdrop() {
-    const name = backdropForRange(rangeNumber, nightMode, snowfall.flakes.visible);
+    const name = backdropForRange(rangeNumber, nightMode, snowfall.flakes.visible, backdropOffsets[backdropMode()]);
     sky.style.backgroundImage = `url("${import.meta.env.BASE_URL}${name}")`;
   }
   function setNight(night: boolean) {
@@ -291,6 +293,11 @@ function game() {
   daylightButton.addEventListener('click', () => { if (developerMode) setNight(false); });
   nightButton.addEventListener('click', () => { if (developerMode) setNight(true); });
   snowButton.addEventListener('click', () => { if (developerMode) setSnow(!snowfall.flakes.visible); });
+  el('change-background').addEventListener('click', () => {
+    if (!developerMode) return;
+    backdropOffsets[backdropMode()]++;
+    refreshBackdrop();
+  });
   el('add-rainbow').addEventListener('click', () => {
     if (!developerMode) return;
     ambient.collectRainbow();
