@@ -86,12 +86,13 @@ function createSleigh() {
 }
 
 type SantaCrossing = ReturnType<typeof createSleigh> & {
-  path: ReturnType<typeof createBirdPath>; offset: T.Vector3; time: number;
+  path: ReturnType<typeof createBirdPath>; offset: T.Vector3; time: number; laughed: boolean;
 };
 
 export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, height: (x: number, z: number) => number, random = Math.random) {
   let crossing: SantaCrossing | undefined;
   let untilSanta = 11 + random() * 9;
+  const laughPoint = new T.Vector3();
 
   function reset() {
     if (crossing) scene.remove(crossing.group);
@@ -118,7 +119,7 @@ export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, h
       rig.group.position.lerpVectors(path.start, path.end, .10);
       rig.group.lookAt(path.end);
       const offset = new T.Vector3(0, 2.53, .19).applyQuaternion(rig.group.quaternion);
-      crossing = { ...rig, path, offset, time: path.duration * .10 };
+      crossing = { ...rig, path, offset, time: path.duration * .10, laughed: false };
       scene.add(rig.group);
     }
     const ride = crossing;
@@ -140,6 +141,12 @@ export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, h
     return true;
   }
 
+  function takeLaugh(inView: (point: T.Vector3) => boolean) {
+    if (!crossing || crossing.laughed || !aimPoint(0, laughPoint) || !inView(laughPoint)) return false;
+    crossing.laughed = true;
+    return true;
+  }
+
   function claim() {
     if (!crossing) return undefined;
     const ride = crossing;
@@ -153,5 +160,5 @@ export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, h
     return { santa, sleigh, reindeer, drift };
   }
 
-  return { update, aimPoint, claim, reset };
+  return { update, aimPoint, takeLaugh, claim, reset };
 }

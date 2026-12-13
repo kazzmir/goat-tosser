@@ -15,6 +15,9 @@ test('Santa only flies in snow and the bonus can be claimed once per crossing', 
   const start = target.clone();
   expect(santa.aimPoint(1, target)).toBe(true);
   expect(target.distanceTo(start)).toBeGreaterThan(10);
+  expect(santa.takeLaugh(() => false)).toBe(false);
+  expect(santa.takeLaugh(() => true)).toBe(true);
+  expect(santa.takeLaugh(() => true)).toBe(false);
   const crash = santa.claim();
   expect(crash?.reindeer).toHaveLength(4);
   expect(crash?.sleigh.distanceTo(crash.santa)).toBeGreaterThan(1);
@@ -26,16 +29,19 @@ test('Santa only flies in snow and the bonus can be claimed once per crossing', 
   expect(scene.getObjectByName('santa-sleigh')).toBeUndefined();
 });
 
-type SantaProbe = Window & { splatPlayed?: boolean; santaCrash?: { visible: boolean; debris: number } };
+type SantaProbe = Window & { splatPlayed?: boolean; laughsPlayed?: number; santaCrash?: { visible: boolean; debris: number } };
 
 test('hitting Santa destroys the whole sleigh, plays a splat, and adds 1,000 points', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 960, height: 680 });
   await page.addInitScript(() => {
+    const probe = window as SantaProbe;
+    probe.laughsPlayed = 0;
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
       const playback = play.call(this);
-      if (/goat-splat-[1-6]\.mp3$/.test(this.src)) void playback.then(() => { (window as SantaProbe).splatPlayed = true; }, () => {});
+      if (/goat-splat-[1-6]\.mp3$/.test(this.src)) void playback.then(() => { probe.splatPlayed = true; }, () => {});
+      if (this.src.endsWith('/audio/santa-laugh.mp3')) void playback.then(() => { probe.laughsPlayed!++; }, () => {});
       return playback;
     };
   });
@@ -52,6 +58,10 @@ test('hitting Santa destroys the whole sleigh, plays a splat, and adds 1,000 poi
     await route.fulfill({ response, body });
   });
   await page.goto('/?range=4');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.keyboard.press('h');
+  const laughs = () => page.evaluate(() => (window as SantaProbe).laughsPlayed);
+  await expect.poll(laughs, { timeout: 35_000 }).toBe(1);
   const range = (await page.locator('#viewport').boundingBox())!;
   await expect(async () => {
     const point = await page.evaluate(() => (window as Window & { __santaAim?: [number, number] }).__santaAim);
@@ -69,4 +79,5 @@ test('hitting Santa destroys the whole sleigh, plays a splat, and adds 1,000 poi
   await expect(page.locator('#shots')).toHaveText('01');
   await expect.poll(() => page.evaluate(() => (window as SantaProbe).santaCrash)).toEqual({ visible: false, debris: 326 });
   await expect.poll(() => page.evaluate(() => (window as SantaProbe).splatPlayed)).toBe(true);
+  expect(await laughs()).toBe(1);
 });

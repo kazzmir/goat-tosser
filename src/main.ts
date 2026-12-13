@@ -74,6 +74,7 @@ function recording(file: string, level: number) {
   return clip;
 }
 const hawkCry = recording('hawk-launch.mp3', .58);
+const santaLaugh = recording('santa-laugh.mp3', .34);
 const goatSplats = Array.from({ length: 6 }, (_, i) => recording(`goat-splat-${i + 1}.mp3`, .68));
 const goatBleats = Array.from({ length: 6 }, (_, i) => recording(`goat-bleat-${i + 1}.mp3`, .32));
 let lastSplat: HTMLAudioElement | undefined, lastBleat: HTMLAudioElement | undefined;
@@ -83,6 +84,11 @@ function chooseClip(clips: HTMLAudioElement[], previous?: HTMLAudioElement) {
   return choices[Math.floor(Math.random() * choices.length)];
 }
 
+function playRecording(clip: HTMLAudioElement) {
+  clip.currentTime = 0;
+  void clip.play().catch(() => {});
+}
+
 function cue(kind: 'launch' | 'bleat' | 'bonus' | 'land' | 'miss') {
   if (muted) return;
   if (kind === 'launch' || kind === 'land' || kind === 'bleat') {
@@ -90,8 +96,7 @@ function cue(kind: 'launch' | 'bleat' | 'bonus' | 'land' | 'miss') {
     const clip = kind === 'launch' ? hawkCry : kind === 'land'
       ? (lastSplat = chooseClip(goatSplats, lastSplat))
       : (lastBleat = chooseClip(goatBleats, lastBleat));
-    clip.currentTime = 0;
-    void clip.play().catch(() => {});
+    playRecording(clip);
     return;
   }
   if (!audio || !masterBus || audio.state !== 'running') return;
@@ -139,7 +144,7 @@ sound.addEventListener('click', () => {
   try { localStorage.setItem(soundSetting, muted ? 'off' : 'on'); }
   catch { /* The toggle still works when storage is unavailable. */ }
   if (muted) {
-    hawkCry.pause(); goatSplats.forEach(clip => clip.pause()); goatBleats.forEach(clip => clip.pause());
+    for (const { clip } of recordings) clip.pause();
     if (audio) wind.stop(audio);
   } else unlockSynth();
   renderSoundSetting();
@@ -248,7 +253,7 @@ function game() {
     range.dataset.weather = snowy ? 'snow' : 'clear';
     elevationRange.setSnow(snowy);
     snowfall.flakes.visible = snowy;
-    if (!snowy) santa.reset();
+    if (!snowy) { santa.reset(); santaLaugh.pause(); }
     snowButton.setAttribute('aria-pressed', String(snowy));
   }
   setNight(rangeNumber % 4 === 2);
@@ -403,6 +408,7 @@ function game() {
   function finishRange(timedOut: boolean) {
     if (rangeFinished) return;
     rangeFinished = true;
+    santaLaugh.pause();
     const heading = timedOut ? 'TIME’S UP' : 'RANGE CLEARED';
     if (timedOut) {
       showClock(0);
@@ -503,7 +509,7 @@ function game() {
       h.bird.group.visible = false;
     }
     if (activeHawk.profile.limited) activateHawk(lastPermanentHawk);
-    ambient.collectRainbow(); santa.reset(); rainbowTrail.clear(); lastBleat?.pause();
+    ambient.collectRainbow(); santa.reset(); santaLaugh.pause(); rainbowTrail.clear(); lastBleat?.pause();
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
@@ -605,6 +611,14 @@ function game() {
       if (probe.y < height(probe.x, probe.z) + .10) return false;
     }
     return true;
+  }
+
+  function updateSantaAudio(view: T.PerspectiveCamera) {
+    if (rangeFinished || !effectiveVolume() || audio?.state !== 'running' || document.hidden) return;
+    if (santa.takeLaugh(point => {
+      target.copy(point).project(view);
+      return target.z >= -1 && target.z <= 1 && Math.abs(target.x) < .82 && Math.abs(target.y) < .94 && visible(point, view);
+    })) playRecording(santaLaugh);
   }
 
   function selectTarget() {
@@ -745,6 +759,7 @@ function game() {
         const crash = santa.claim();
         if (crash) {
           pos.copy(v);
+          santaLaugh.pause();
           bits.length = 0;
           spawnBurst(crash.santa, { count: 94, scale: 1.26, drift: crash.drift });
           spawnBurst(crash.sleigh, { count: 60, scale: 1.15, colors: sleighColors, drift: crash.drift });
@@ -919,6 +934,7 @@ function game() {
       : locked ? `G-${pad(locked.index + 1)} · ${locked.profile.weightKg} KG · ${blocked ? 'TOO HEAVY' : locked.profile.name.toUpperCase()}` : '';
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
     snowfall.update(dt, time / 1000, view.position, viewHeight * renderer.getPixelRatio(), nightMode);
+    updateSantaAudio(view);
     renderer.clear();
     renderer.render(scene, view);
     if (!flying && !hawkView) {
