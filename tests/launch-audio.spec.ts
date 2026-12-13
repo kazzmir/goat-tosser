@@ -13,7 +13,9 @@ test.beforeEach(async ({ page }) => {
       const playback = originalPlay.call(this);
       const file = this.src.split('/').pop();
       if (file === 'hawk-launch.mp3') (window as AudioProbe).launchVolume = this.volume;
-      if (file) void playback.then(() => { clips.push(file); }, () => {});
+      if (file === 'hawk-launch.mp3' || file?.startsWith('goat-splat-')) {
+        void playback.then(() => { clips.push(file); }, () => {});
+      }
       return playback;
     };
   });

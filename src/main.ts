@@ -62,6 +62,7 @@ function recording(file: string, level: number) {
 }
 const hawkCry = recording('hawk-launch.mp3', .58);
 const goatSplats = Array.from({ length: 6 }, (_, i) => recording(`goat-splat-${i + 1}.mp3`, .68));
+const goatBleats = Array.from({ length: 6 }, (_, i) => recording(`goat-bleat-${i + 1}.mp3`, .32));
 let lastSplat: HTMLAudioElement | undefined;
 
 function nextSplat() {
@@ -122,7 +123,7 @@ sound.addEventListener('click', () => {
   try { localStorage.setItem(soundSetting, muted ? 'off' : 'on'); }
   catch { /* The toggle still works when storage is unavailable. */ }
   if (muted) {
-    hawkCry.pause(); goatSplats.forEach(clip => clip.pause());
+    hawkCry.pause(); goatSplats.forEach(clip => clip.pause()); goatBleats.forEach(clip => clip.pause());
     if (audio) wind.stop(audio);
   } else unlockSynth();
   renderSoundSetting();
@@ -289,6 +290,26 @@ function game() {
   const tossWithActiveHawk = (g: Goat) => g.tossesByHawk[activeHawk.index];
   el('toss-goal').textContent = ` / ${pad(tossGoal)}`;
 
+  let nextBleatAt = 0, lastBleat: HTMLAudioElement | undefined;
+  function stopBleating() {
+    nextBleatAt = 0;
+    if (lastBleat && !lastBleat.paused) lastBleat.pause();
+  }
+
+  function updateGoatSounds(now: number) {
+    if (!effectiveVolume() || audio?.state !== 'running' || document.hidden || !goats.some(g => g.alive && g !== grabbed)) {
+      stopBleating();
+      return;
+    }
+    if (!nextBleatAt) nextBleatAt = now + 4 + Math.random() * 6;
+    if (now < nextBleatAt) return;
+    nextBleatAt = now + 8 + Math.random() * 11;
+    const choices = goatBleats.filter(clip => clip !== lastBleat);
+    lastBleat = choices[Math.floor(Math.random() * choices.length)];
+    lastBleat.currentTime = 0;
+    void lastBleat.play().catch(() => {});
+  }
+
   const spray = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: .75, flatShading: true }), 84);
   spray.frustumCulled = false;
   spray.count = 0;
@@ -409,7 +430,7 @@ function game() {
       h.bird.group.visible = false;
     }
     if (activeHawk.profile.limited) activateHawk(lastPermanentHawk);
-    ambient.collectRainbow(); rainbowTrail.clear();
+    ambient.collectRainbow(); rainbowTrail.clear(); stopBleating();
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
@@ -753,6 +774,7 @@ function game() {
     ambient.update(dt, camera.position);
     updateFlight(dt);
     updateReturn(dt);
+    updateGoatSounds(time / 1000);
     const flying = activeHawk.bird.group.visible;
     if (tossView?.until !== undefined && current >= tossView.until) tossView = undefined;
     const watchedToss = hawkView ? tossView : undefined;
