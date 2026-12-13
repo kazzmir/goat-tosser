@@ -153,6 +153,20 @@
           ›
         </button>
       </div>
+      <div class="hawk-hud">
+        <img class="hawk-portrait" src="/hawk-portrait.svg" alt="Hawk portrait" width="160" height="98" />
+        <div class="stamina" id="stamina">
+          <div class="stamina-caption">
+            <span id="stamina-label">HAWK STAMINA</span>
+            <span id="stamina-readout" aria-hidden="true">3 / 3</span>
+          </div>
+          <div
+            class="stamina-track" id="stamina-meter" role="meter"
+            aria-labelledby="stamina-label" aria-valuemin="0"
+            aria-valuemax="3" aria-valuenow="3"
+          ></div>
+        </div>
+      </div>
       <div class="error" id="error" hidden>
         WebGL is unavailable. Enable hardware acceleration or try another
         browser.
@@ -177,17 +191,6 @@
         <div><kbd class="space">SPACE</kbd> <span>Launch</span></div>
       </div>
       <div class="touch-hints">Tap to aim<br />Tap again to launch</div>
-      <div class="stamina" id="stamina">
-        <div class="stamina-caption">
-          <span id="stamina-label">HAWK STAMINA</span>
-          <span id="stamina-readout" aria-hidden="true">3 / 3</span>
-        </div>
-        <div
-          class="stamina-track" id="stamina-meter" role="meter"
-          aria-labelledby="stamina-label" aria-valuemin="0"
-          aria-valuemax="3" aria-valuenow="3"
-        ></div>
-      </div>
     </footer>
     <dialog id="help-dialog">
       <button

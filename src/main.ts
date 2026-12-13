@@ -179,7 +179,7 @@ function game() {
     portraitCamera.aspect = camera.aspect; portraitCamera.fov = camera.fov;
     portraitCamera.updateProjectionMatrix();
     const portraitDepth = 8.5, halfHeight = portraitDepth * Math.tan(T.MathUtils.degToRad(camera.fov * .5));
-    idleHawk.group.position.set(halfHeight * camera.aspect * (narrow ? .27 : .47), -halfHeight * (narrow ? .76 : .8), -portraitDepth);
+    idleHawk.group.position.set(halfHeight * camera.aspect * (narrow ? -.04 : .47), -halfHeight * (narrow ? .76 : .8), -portraitDepth);
     idleHawk.group.scale.setScalar(halfHeight * (narrow ? .215 : .25));
   }
   new ResizeObserver(resize).observe(viewport); resize();

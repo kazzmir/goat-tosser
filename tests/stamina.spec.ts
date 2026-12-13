@@ -30,6 +30,15 @@ test('the HUD blocks a fourth shot until the hawk recovers enough stamina', asyn
   const box = (await page.locator('#viewport').boundingBox())!;
   const x = box.x + box.width * .45, y = box.y + box.height * .32;
   const meter = page.getByRole('meter', { name: 'Hawk stamina' });
+  const portrait = page.getByRole('img', { name: 'Hawk portrait' });
+  await expect(portrait).toHaveJSProperty('complete', true);
+  await expect(portrait).toBeVisible();
+  expect(await portrait.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const portraitBox = (await portrait.boundingBox())!;
+  const meterBox = (await meter.boundingBox())!;
+  expect(portraitBox.x).toBeGreaterThan(box.width / 2);
+  expect(portraitBox.y).toBeGreaterThan(box.y + box.height / 2);
+  expect(meterBox.y).toBeGreaterThan(portraitBox.y + portraitBox.height);
   const shots = page.locator('#shots');
   const status = page.locator('#status');
   await expect(meter).toHaveAttribute('aria-valuenow', '3');

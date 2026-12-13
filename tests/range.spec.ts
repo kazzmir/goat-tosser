@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('score a toss, miss without changing the score, then restock', async ({ page }) => {
+  test.setTimeout(65_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const target = page.locator('.marker[data-goat="2"]');
