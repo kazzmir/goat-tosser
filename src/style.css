@@ -143,6 +143,9 @@ button:disabled {
   width: 17px;
   height: 17px;
 }
+.wind-toggle[aria-pressed="false"] {
+  color: #aab4a2;
+}
 .sound-volume {
   display: flex;
   align-items: center;
@@ -1171,4 +1174,9 @@ dialog p {
   .range {
     min-height: 490px;
   }
+}
+@media (max-width: 375px) {
+  .topbar { padding-inline: 12px; }
+  .brand { gap: 5px; font-size: 12px; }
+  .brand-icon { width: 28px; height: 28px; }
 }

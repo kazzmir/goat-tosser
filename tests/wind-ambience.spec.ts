@@ -41,4 +41,15 @@ test('background wind loops on load when autoplay is allowed and follows the Sou
   expect(await page.evaluate(() => (window as WindProbe).windStops)).toBe(1);
   await page.getByRole('button', { name: 'Enable sound' }).click();
   await expect.poll(loops).toHaveLength(2);
+
+  await page.getByRole('button', { name: 'Mute wind' }).click();
+  expect(await page.evaluate(() => (window as WindProbe).windStops)).toBe(2);
+  await expect(page.getByRole('button', { name: 'Mute sound' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => (window as WindProbe).masterGain?.gain.value)).toBeGreaterThan(.99);
+  await page.goto('/?range=2');
+  const windToggle = page.getByRole('button', { name: 'Enable wind' });
+  await expect(windToggle).toHaveAttribute('aria-pressed', 'false');
+  expect(await loops()).toEqual([]);
+  await windToggle.click();
+  await expect.poll(loops).toHaveLength(1);
 });

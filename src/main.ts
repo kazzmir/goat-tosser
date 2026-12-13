@@ -25,7 +25,7 @@ const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), s
 const dialog = el<HTMLDialogElement>('help-dialog');
 const hawkViewButton = el<HTMLButtonElement>('hawk-view'), hawkOverlay = el('hawk-overlay');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
-const sound = el<HTMLButtonElement>('sound');
+const sound = el<HTMLButtonElement>('sound'), windSound = el<HTMLButtonElement>('wind-sound');
 const volumeSlider = el<HTMLInputElement>('sound-volume'), volumeValue = el('volume-value');
 const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
 const rangeClear = el('range-clear'), finalScore = el('range-final-score'), nextRange = el<HTMLButtonElement>('next-range');
@@ -43,10 +43,11 @@ el('new-game').addEventListener('click', () => {
 el('range-target').textContent = rules.targetScore.toLocaleString('en-US');
 let audio: AudioContext | undefined, masterBus: GainNode | undefined;
 const wind = createWindAmbience(`${import.meta.env.BASE_URL}audio/mountain-wind.mp3`);
-const soundSetting = 'goat-tosser.sound', volumeSetting = 'goat-tosser.volume';
-let muted = false, masterLevel = 100;
+const soundSetting = 'goat-tosser.sound', volumeSetting = 'goat-tosser.volume', windSetting = 'goat-tosser.wind';
+let muted = false, windEnabled = true, masterLevel = 100;
 try {
   muted = localStorage.getItem(soundSetting) === 'off';
+  windEnabled = localStorage.getItem(windSetting) !== 'off';
   const saved = localStorage.getItem(volumeSetting);
   if (saved !== null && Number.isFinite(Number(saved))) masterLevel = T.MathUtils.clamp(Math.round(Number(saved)), 0, 100);
 } catch { /* Use defaults when storage is unavailable. */ }
@@ -61,7 +62,7 @@ function unlockSynth() {
     masterBus.connect(audio.destination);
   }
   if (audio.state !== 'running') void audio.resume().catch(() => {});
-  wind.start(audio, masterBus);
+  if (windEnabled) wind.start(audio, masterBus);
 }
 
 function beginAmbientAudio() {
@@ -119,6 +120,9 @@ function renderSoundSetting() {
   sound.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound');
   sound.querySelector('span')!.textContent = muted ? 'SOUND OFF' : 'SOUND ON';
   el('sound-waves').setAttribute('d', muted ? 'm16 10 4 4m0-4-4 4' : 'M16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12');
+  windSound.setAttribute('aria-pressed', String(windEnabled));
+  windSound.setAttribute('aria-label', windEnabled ? 'Mute wind' : 'Enable wind');
+  windSound.querySelector('span')!.textContent = windEnabled ? 'WIND ON' : 'WIND OFF';
 }
 function applyVolume() {
   const gain = effectiveVolume();
@@ -152,6 +156,14 @@ sound.addEventListener('click', () => {
   } else unlockSynth();
   renderSoundSetting();
   applyVolume();
+});
+windSound.addEventListener('click', () => {
+  windEnabled = !windEnabled;
+  try { localStorage.setItem(windSetting, windEnabled ? 'on' : 'off'); }
+  catch { /* Wind can still be toggled when storage is unavailable. */ }
+  if (!windEnabled && audio) wind.stop(audio);
+  else if (windEnabled && !muted) unlockSynth();
+  renderSoundSetting();
 });
 el('help').addEventListener('click', () => dialog.showModal());
 el('close-help').addEventListener('click', () => dialog.close());
