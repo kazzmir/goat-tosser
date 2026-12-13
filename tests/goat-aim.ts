@@ -11,7 +11,7 @@ export async function installGoatAimProbe(page: Page, customize = (source: strin
     const distance = 'const distance = Math.hypot(gx - px, gy - py);';
     const body = source.replace('let best = 34;', 'window.__goatAim = {}; let best = 34;')
       .replace(distance, `window.__goatAim[g.index + 1] = [gx, gy]; ${distance}`);
-    await route.fulfill({ response, body });
+    await route.fulfill({ response, body, headers: { ...response.headers(), 'cache-control': 'no-store' } });
   });
 }
 

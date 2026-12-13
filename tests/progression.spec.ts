@@ -27,15 +27,18 @@ test('clearing the range shows the final total and advances to a fresh range', a
   await installGoatAimProbe(page, source => {
     // Start one goat short of a clear, then play the last toss normally.
     const fixture = `reset(true);
-      for (const goat of goats) {
-        if (goat.index === 1) continue;
-        goat.alive = false;
-        goat.group.visible = goat.shade.visible = false;
-      }
-      tosses = tossGoal - 1;
-      tossesLabel.textContent = pad(tosses);
-      totalPoints = 1200;
-      totalScore.textContent = '1,200';`;
+      if (!sessionStorage.getItem('finished-range-fixture')) {
+        sessionStorage.setItem('finished-range-fixture', 'yes');
+        for (const goat of goats) {
+          if (goat.index === 1) continue;
+          goat.alive = false;
+          goat.group.visible = goat.shade.visible = false;
+        }
+        tosses = tossGoal - 1;
+        tossesLabel.textContent = pad(tosses);
+        totalPoints = 1200;
+        totalScore.textContent = '1,200';
+      }`;
     return source.replace('reset(true);', fixture);
   });
   await page.goto('/');
@@ -59,12 +62,17 @@ test('clearing the range shows the final total and advances to a fresh range', a
   await expect(page).toHaveURL(/\?range=2$/);
   await expect(page.getByRole('button', { name: 'Enable sound' })).toHaveAttribute('aria-pressed', 'false');
   await expect(slider).toHaveValue('99');
-  await expect(page.locator('.intro [data-range-number]')).toHaveText('02');
   await expect(page.locator('#range-target')).toHaveText('725');
   await expect(page.getByRole('button', { name: 'Select Blackwing' })).toHaveCount(0);
   await expect(page.locator('#total-score')).toHaveText('0');
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(summary).toBeHidden();
+  await expect(page.getByText('THE ALPINE ARCADE', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'New Game' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#range-target')).toHaveText('650');
+  await expect(page.getByRole('timer')).toHaveText('2:00');
+  await expect(page.getByRole('button', { name: 'Enable sound' })).toBeVisible();
 });
 
 for (const score of [0, 650]) {

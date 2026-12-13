@@ -52,6 +52,26 @@ button:disabled {
   height: 70px;
   border-bottom: 1px solid #354035;
 }
+.top-brand {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.new-game {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #171f18;
+  color: #e1ebc9;
+  font: 10px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.new-game:hover {
+  color: var(--lime);
+  border-color: #91a45c;
+}
 .brand {
   display: flex;
   align-items: center;
@@ -213,13 +233,6 @@ button:disabled {
 .hawk-overlay[data-hawk="rainbow"] img {
   filter: saturate(1.55) hue-rotate(55deg);
 }
-.intro {
-  position: absolute;
-  top: 43px;
-  left: 45px;
-  pointer-events: none;
-  text-shadow: 0 2px 16px #17251f3d;
-}
 .eyebrow {
   font-size: 10px;
   letter-spacing: 0.13em;
@@ -227,20 +240,6 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 0;
-}
-.intro .eyebrow {
-  display: inline-flex;
-  border: 1px solid #e6ecc04a;
-  background: #23312769;
-  padding: 7px 9px;
-  border-radius: 3px;
-}
-.eyebrow b {
-  font-weight: 400;
-  margin-left: 9px;
-  padding-left: 9px;
-  border-left: 1px solid #dfe8c659;
-  color: var(--lime);
 }
 h2 {
   font-family: "Barlow Condensed", Impact, sans-serif;
@@ -261,8 +260,11 @@ h2 {
   font-size: 10px;
 }
 .toss-score {
+  position: absolute;
+  top: 43px;
+  left: 45px;
+  pointer-events: none;
   width: 160px;
-  margin-top: 10px;
   border: 1px solid #d8ecab40;
   border-radius: 7px;
   background: #151f18eb;
@@ -961,7 +963,7 @@ dialog p {
   .controls {
     padding: 0 17px;
   }
-  .intro {
+  .toss-score {
     left: 29px;
     top: 31px;
   }
@@ -984,8 +986,13 @@ dialog p {
 }
 @media (max-width: 550px) {
   .topbar {
-    height: 59px;
+    height: 79px;
     gap: 8px;
+  }
+  .top-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
   .top-actions {
     gap: 6px;
@@ -1010,14 +1017,6 @@ dialog p {
   .brand-icon {
     width: 33px;
     height: 33px;
-  }
-  .intro {
-    left: 22px;
-    top: 24px;
-  }
-  .intro .eyebrow {
-    font-size: 8px;
-    padding: 5px;
   }
   .stats {
     right: 22px;
@@ -1044,8 +1043,9 @@ dialog p {
     font-size: 13px;
   }
   .toss-score {
+    left: 22px;
+    top: 24px;
     width: 112px;
-    margin-top: 6px;
   }
   .toss-score-result {
     padding: 6px 7px 8px;

@@ -27,7 +27,13 @@ const rangeTimer = el('range-timer'), rangeResult = el('range-result'), retryRan
 const requestedRange = Number(new URLSearchParams(location.search).get('range'));
 const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 && requestedRange < Number.MAX_SAFE_INTEGER ? requestedRange : 1;
 const rules = rangeRules(rangeNumber);
-document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
+el('new-game').addEventListener('click', () => {
+  const url = new URL(location.href);
+  url.searchParams.delete('range');
+  url.hash = '';
+  if (url.href === location.href) location.reload();
+  else location.assign(url);
+});
 el('range-target').textContent = rules.targetScore.toLocaleString('en-US');
 let audio: AudioContext | undefined, masterBus: GainNode | undefined;
 const wind = createWindAmbience(`${import.meta.env.BASE_URL}audio/mountain-wind.mp3`);

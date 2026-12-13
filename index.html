@@ -19,11 +19,13 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./" aria-label="Goat Tosser home"
-        ><span class="brand-icon"
-          ><img src="/hawk.svg" width="22" height="22" alt="" /></span
-        ><span>GOAT TOSSER</span></a
-      >
+      <div class="top-brand">
+        <a class="brand" href="./" aria-label="Goat Tosser home">
+          <span class="brand-icon"><img src="/hawk.svg" width="22" height="22" alt="" /></span>
+          <span>GOAT TOSSER</span>
+        </a>
+        <button class="new-game" id="new-game" type="button">New Game</button>
+      </div>
       <div class="top-actions">
         <button
           class="sound"
@@ -69,18 +71,15 @@
       <div id="hawk-overlay" class="hawk-overlay" aria-hidden="true" hidden>
         <img src="/hawk-view.svg" alt="" />
       </div>
-      <div class="intro">
-        <div class="eyebrow"><span></span> THE ALPINE ARCADE <b data-range-number>01</b></div>
-        <section class="toss-score" aria-label="Toss score">
-          <div class="stats-title">
-            <span class="signal" aria-hidden="true">↧</span> TOSS SCORE
-          </div>
-          <div class="toss-score-result" role="status">
-            <div><strong id="landed-score">—</strong> <span>PTS</span></div>
-            <small id="score-distance">NO TOSSES YET</small>
-          </div>
-        </section>
-      </div>
+      <section class="toss-score" aria-label="Toss score">
+        <div class="stats-title">
+          <span class="signal" aria-hidden="true">↧</span> TOSS SCORE
+        </div>
+        <div class="toss-score-result" role="status">
+          <div><strong id="landed-score">—</strong> <span>PTS</span></div>
+          <small id="score-distance">NO TOSSES YET</small>
+        </div>
+      </section>
       <section class="stats" aria-label="Game statistics">
         <div class="stats-title">
           <span class="signal">▥</span> RANGE STATS
