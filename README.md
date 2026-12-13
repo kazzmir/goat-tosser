@@ -14,7 +14,7 @@ You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game use
 ## Controls
 
 - **Aim:** Move the pointer over the mountain. A green reticle indicates a goat in range.
-- **Launch:** Click the range, press **Space**, or use **Launch Hawk**. On touchscreens, tap to aim, then use the launch button.
+- **Launch:** Click the range or press **Space**. On touchscreens, tap to aim, then tap near the reticle again to launch.
 - **Orbit:** Drag the range, use the arrow keys, or click the orbit buttons. Up and down change the camera elevation.
 - **Reset:** Use the circular-arrow button in Range Stats.
 

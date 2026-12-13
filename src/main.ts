@@ -7,7 +7,7 @@ import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), status = el('status');
-const markers = el('markers'), launchButton = el<HTMLButtonElement>('launch'), dialog = el<HTMLDialogElement>('help-dialog');
+const markers = el('markers'), dialog = el<HTMLDialogElement>('help-dialog');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
 const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
@@ -43,7 +43,7 @@ function game() {
   try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); }
   catch {
     el('error').hidden = false; reticle.style.display = 'none';
-    [launchButton, el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
+    [el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
   }
@@ -70,6 +70,7 @@ function game() {
   portrait.add(idleHawk.group, new T.HemisphereLight('#f1e6d5', '#756b57', 1.65), portraitKey, portraitRim);
   const rng = random(84), fxRng = random(702);
   const ray = new T.Raycaster(), aim = new T.Vector2(.5, .52);
+  let touchAim: { x: number; y: number } | undefined;
   const target = new T.Vector3(), v = new T.Vector3(), probe = new T.Vector3();
   const forward = new T.Vector3(), right = new T.Vector3(), up = new T.Vector3();
   const direction = new T.Vector3(), previous = new T.Vector3(), velocity = new T.Vector3();
@@ -123,7 +124,6 @@ function game() {
     const readout = recovering ? `NEXT ${seconds}s` : `${flights} / ${staminaCapacity}`;
     if (staminaReadout.textContent !== readout) staminaReadout.textContent = readout;
     staminaPanel.classList.toggle('low', flights === 0);
-    launchButton.disabled = phase !== 'ready' || tosses === goats.length || flights === 0;
     status.classList.toggle('busy', phase !== 'ready' || recovering);
     if (phase === 'ready' && tosses < goats.length) {
       const text = recovering ? 'RECOVERING STAMINA' : 'HAWK READY';
@@ -195,7 +195,7 @@ function game() {
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
     scoreReveal.hide();
     wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
-    aim.set(.5, .52); usePointerAim = false;
+    aim.set(.5, .52); usePointerAim = false; touchAim = undefined;
     setPhase('ready', 'HAWK READY');
     if (!initial) notify('RANGE RESTOCKED');
   }
@@ -223,27 +223,32 @@ function game() {
       viewport.classList.add('dragging');
       wantedAzimuth = drag.az - dx * .006;
       wantedElevation = T.MathUtils.clamp(drag.elev + dy * .004, .07, .7);
-      usePointerAim = false;
+      usePointerAim = false; touchAim = undefined;
     }
   });
   function endDrag(e: PointerEvent, cancelled = false) {
     if (drag?.id !== e.pointerId) return;
-    if (!cancelled && !drag.moved) { pointer(e); if (e.pointerType !== 'touch') launch(); }
+    if (!cancelled && !drag.moved) {
+      pointer(e);
+      if (e.pointerType !== 'touch') launch();
+      else if (touchAim && Math.hypot(e.clientX - touchAim.x, e.clientY - touchAim.y) <= 30) launch();
+      else touchAim = { x: e.clientX, y: e.clientY };
+    }
     drag = undefined; viewport.classList.remove('dragging');
   }
   viewport.addEventListener('pointerup', e => endDrag(e));
   viewport.addEventListener('pointercancel', e => endDrag(e, true));
   viewport.addEventListener('lostpointercapture', e => endDrag(e, true));
-  function orbit(angle: number) { wantedAzimuth += angle; usePointerAim = false; }
+  function orbit(angle: number) { wantedAzimuth += angle; usePointerAim = false; touchAim = undefined; }
   el('orbit-left').addEventListener('click', () => orbit(-.29));
   el('orbit-right').addEventListener('click', () => orbit(.29));
-  launchButton.addEventListener('click', launch);
   window.addEventListener('keydown', e => {
     if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('button, a'))) { e.preventDefault(); launch(); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); orbit(e.key === 'ArrowLeft' ? -.12 : .12); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault(); usePointerAim = false; wantedElevation = T.MathUtils.clamp(wantedElevation + (e.key === 'ArrowUp' ? .075 : -.075), .07, .7);
+      e.preventDefault(); usePointerAim = false; touchAim = undefined;
+      wantedElevation = T.MathUtils.clamp(wantedElevation + (e.key === 'ArrowUp' ? .075 : -.075), .07, .7);
     }
   });
 
@@ -286,6 +291,7 @@ function game() {
 
   function launch() {
     if (phase !== 'ready' || tosses === goats.length || dialog.open || !stamina.launch(performance.now())) return;
+    touchAim = undefined;
     const { ax, ay } = selectTarget();
     ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
     const origin = bird.group.position;

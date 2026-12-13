@@ -84,7 +84,7 @@ button:disabled {
 .telemetry,
 .orbit,
 .hints,
-.launch,
+.touch-hints,
 .toast {
   font-family: var(--mono);
   letter-spacing: 0.07em;
@@ -654,14 +654,16 @@ kbd {
 .space {
   padding: 0 5px;
 }
-.flight-actions {
-  justify-self: end;
-  display: grid;
-  grid-template-columns: 132px auto;
-  align-items: center;
-  gap: 15px;
+.touch-hints {
+  display: none;
+  grid-column: 2;
+  color: #c8d0bf;
+  font-size: 10px;
+  line-height: 1.6;
 }
 .stamina {
+  justify-self: end;
+  width: 132px;
   color: #c8d0bf;
   font: 500 9px var(--mono);
   letter-spacing: 0.04em;
@@ -689,36 +691,6 @@ kbd {
 }
 .stamina.low {
   --lime: #e7cea0;
-}
-.launch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  height: 44px;
-  background: var(--lime);
-  border: 1px solid transparent;
-  border-radius: 5px;
-  color: #192014;
-  padding: 0 14px;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.launch img {
-  width: 21px;
-  height: 21px;
-}
-.launch:hover:not(:disabled) {
-  background: #e5ff99;
-  box-shadow: 0 0 22px #c7f05638;
-}
-.launch:disabled {
-  opacity: 0.52;
-}
-.launch-arrow {
-  margin-left: 11px;
-  font-size: 16px;
 }
 .error {
   position: absolute;
@@ -757,14 +729,12 @@ dialog p {
   font-size: 14px;
   margin-bottom: 0;
 }
-@media (max-width: 1080px) {
-  .flight-actions {
-    grid-template-columns: auto;
-    gap: 6px;
-    padding-block: 8px;
+@media (pointer: coarse) {
+  .hints {
+    display: none;
   }
-  .stamina {
-    grid-row: 2;
+  .touch-hints {
+    display: block;
   }
 }
 @media (max-width: 800px) {
@@ -897,15 +867,6 @@ dialog p {
   }
   .hints span {
     margin-left: 0;
-  }
-  .launch {
-    height: 38px;
-    padding: 0 9px;
-    font-size: 10px;
-    gap: 4px;
-  }
-  .launch-arrow {
-    margin-left: 4px;
   }
   .range {
     min-height: 490px;

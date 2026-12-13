@@ -30,12 +30,11 @@ test('score a toss, miss without changing the score, then restock', async ({ pag
   await expect(reveal.locator('.score-reveal-number')).toHaveText(String(points));
   await expect(reveal).toBeHidden();
   await expect(page.locator('#score-distance')).toHaveText(`${(points / 10).toFixed(1)} M FALL`);
-  await expect(page.locator('#launch')).toBeEnabled();
+  await expect(page.locator('#status')).toHaveText('HAWK READY');
   await page.mouse.click(1050, 106);
   await expect(page.locator('#toast')).toContainText('FLEW PAST THE RANGE');
   await expect(page.locator('#status')).toContainText('RECALLING HAWK');
-  await expect(page.locator('#launch')).toBeDisabled();
-  await expect(page.locator('#launch')).toBeEnabled();
+  await expect(page.locator('#status')).toHaveText('HAWK READY');
   await expect(page.locator('#shots')).toHaveText('02');
   await expect(page.locator('#tosses')).toHaveText('01');
   await expect(lastScore).toHaveText(String(points));
@@ -90,10 +89,8 @@ test('a mountain collision recalls the hawk even if the player orbits', async ({
   await page.mouse.click(650, 310);
   await expect(page.locator('#toast')).toContainText('HIT THE MOUNTAIN');
   await expect(page.locator('#status')).toContainText('RECALLING HAWK');
-  await expect(page.locator('#launch')).toBeDisabled();
   await page.getByRole('button', { name: 'Orbit right' }).click();
   await expect(page.locator('#status')).toContainText('HAWK READY');
-  await expect(page.locator('#launch')).toBeEnabled();
   await expect(page.locator('#tosses')).toHaveText('00');
 });
 
@@ -158,15 +155,17 @@ test('the idle hawk scans the mountain, blinks, and moves its beak', async ({ pa
 test.describe('touchscreen', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('tap to aim without firing, then launch from the controls', async ({ page }) => {
+  test('tap to aim without firing, then tap again to launch', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Launch hawk' })).toHaveCount(0);
     const target = page.locator('.marker[data-goat="5"]');
     await expect(target).toBeVisible();
     const box = (await target.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 6);
     await expect(page.locator('#target-label')).toContainText('G-05');
     await expect(page.locator('#shots')).toHaveText('00');
-    await page.getByRole('button', { name: 'Launch hawk' }).tap();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 6);
+    await expect(page.locator('#shots')).toHaveText('01');
     await expect(page.locator('#tosses')).toHaveText('01');
   });
 });

@@ -58,7 +58,7 @@
         class="viewport"
         id="viewport"
         tabindex="0"
-        aria-label="3D mountain. Move to aim, drag or use arrow keys to orbit, and press Space to launch."
+        aria-label="3D mountain. Move to aim, drag or use arrow keys to orbit, and press Space to launch. On touchscreens, tap to aim and tap again to launch."
       ></div>
       <div class="scene-shade" aria-hidden="true"></div>
       <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -176,22 +176,17 @@
         <div><kbd>←</kbd><kbd>→</kbd> <span>Orbit</span></div>
         <div><kbd class="space">SPACE</kbd> <span>Launch</span></div>
       </div>
-      <div class="flight-actions">
-        <div class="stamina" id="stamina">
-          <div class="stamina-caption">
-            <span id="stamina-label">HAWK STAMINA</span>
-            <span id="stamina-readout" aria-hidden="true">3 / 3</span>
-          </div>
-          <div
-            class="stamina-track" id="stamina-meter" role="meter"
-            aria-labelledby="stamina-label" aria-valuemin="0"
-            aria-valuemax="3" aria-valuenow="3"
-          ></div>
+      <div class="touch-hints">Tap to aim<br />Tap again to launch</div>
+      <div class="stamina" id="stamina">
+        <div class="stamina-caption">
+          <span id="stamina-label">HAWK STAMINA</span>
+          <span id="stamina-readout" aria-hidden="true">3 / 3</span>
         </div>
-        <button class="launch" id="launch">
-          <img src="/hawk.svg" alt="" /> <span>LAUNCH HAWK</span
-          ><span class="launch-arrow">↗</span>
-        </button>
+        <div
+          class="stamina-track" id="stamina-meter" role="meter"
+          aria-labelledby="stamina-label" aria-valuemin="0"
+          aria-valuemax="3" aria-valuenow="3"
+        ></div>
       </div>
     </footer>
     <dialog id="help-dialog">
@@ -211,7 +206,7 @@
       </p>
       <p>
         Drag the range or use the arrow keys to orbit. On a touchscreen, tap to
-        aim and use the launch button to fire.
+        aim, then tap near the reticle again to launch.
       </p>
       <p>
         Earn 10 points per meter of vertical drop from the top of the toss to

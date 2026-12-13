@@ -31,19 +31,18 @@ test('the HUD blocks a fourth shot until the hawk recovers enough stamina', asyn
   const x = box.x + box.width * .45, y = box.y + box.height * .32;
   const meter = page.getByRole('meter', { name: 'Hawk stamina' });
   const shots = page.locator('#shots');
-  const launch = page.getByRole('button', { name: 'Launch hawk' });
+  const status = page.locator('#status');
   await expect(meter).toHaveAttribute('aria-valuenow', '3');
   for (let i = 1; i <= 3; i++) {
-    await expect(launch).toBeEnabled();
+    await expect(status).toHaveText('HAWK READY');
     await page.mouse.click(x, y);
     await expect(shots).toHaveText(`0${i}`);
     if (i === 1) await expect(meter).toHaveAttribute('aria-valuenow', '2');
   }
-  await expect(page.locator('#status')).toHaveText('RECOVERING STAMINA');
-  await expect(launch).toBeDisabled();
+  await expect(status).toHaveText('RECOVERING STAMINA');
   await page.keyboard.press('Space');
   await expect(shots).toHaveText('03');
-  await expect(launch).toBeEnabled();
+  await expect(status).toHaveText('HAWK READY');
   await page.keyboard.press('Space');
   await expect(shots).toHaveText('04');
 });
