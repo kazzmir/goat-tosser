@@ -10,6 +10,7 @@ import { createRainbowBird } from './rainbow-bird';
 import { createRainbowTrail } from './rainbow-trail';
 import { aimHawkCamera, placeHawkCamera } from './hawk-view';
 import { createAimSpotlight } from './night-light';
+import { createWindAmbience } from './wind-ambience';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -24,6 +25,7 @@ const requestedRange = Number(new URLSearchParams(location.search).get('range'))
 const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 && requestedRange < Number.MAX_SAFE_INTEGER ? requestedRange : 1;
 document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
 let audio: AudioContext | undefined;
+const wind = createWindAmbience(`${import.meta.env.BASE_URL}audio/mountain-wind.mp3`);
 const soundSetting = 'goat-tosser.sound';
 let muted = false;
 try { muted = localStorage.getItem(soundSetting) === 'off'; }
@@ -33,7 +35,14 @@ function unlockSynth() {
   if (typeof AudioContext === 'undefined') return;
   audio ??= new AudioContext();
   if (audio.state !== 'running') void audio.resume().catch(() => {});
+  wind.start(audio);
 }
+
+function beginAmbientAudio() {
+  if (!muted) unlockSynth();
+}
+document.addEventListener('click', beginAmbientAudio);
+document.addEventListener('keydown', beginAmbientAudio);
 function recording(file: string, volume: number) {
   const clip = new Audio(`${import.meta.env.BASE_URL}audio/${file}`);
   clip.preload = 'auto';
@@ -82,8 +91,10 @@ sound.addEventListener('click', () => {
   muted = !muted;
   try { localStorage.setItem(soundSetting, muted ? 'off' : 'on'); }
   catch { /* The toggle still works when storage is unavailable. */ }
-  if (muted) { hawkCry.pause(); goatSplats.forEach(clip => clip.pause()); }
-  else unlockSynth();
+  if (muted) {
+    hawkCry.pause(); goatSplats.forEach(clip => clip.pause());
+    if (audio) wind.stop(audio);
+  } else unlockSynth();
   renderSoundSetting();
 });
 el('help').addEventListener('click', () => dialog.showModal());

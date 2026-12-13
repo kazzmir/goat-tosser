@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game uses TypeScript, Vite and Three.js. Scenery and models are generated from geometry or drawn as SVG. The launch and landing use recorded sound effects; the other cues use Web Audio. See [audio credits](public/audio/CREDITS.md). The splat clips are CC BY-NC 4.0 and must be replaced or separately licensed for commercial use.
+You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game uses TypeScript, Vite and Three.js. Scenery and models are generated from geometry or drawn as SVG. The launch, landing, and background wind use recordings. The wind loops quietly after the first interaction and follows the Sound toggle. See [audio credits](public/audio/CREDITS.md). The splat clips are CC BY-NC 4.0 and must be replaced or separately licensed for commercial use.
 
 ## Controls
 
