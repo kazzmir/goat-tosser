@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 780" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#080d23"/><stop offset=".68" stop-color="#172d42"/><stop offset="1" stop-color="#254a55"/></linearGradient>
+  <radialGradient id="haze"><stop stop-color="#51cda0" stop-opacity=".28"/><stop offset="1" stop-color="#51cda0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ribbon" x2="0" y2="1"><stop stop-color="#657bdb" stop-opacity=".12"/><stop offset=".55" stop-color="#64d6c4" stop-opacity=".62"/><stop offset="1" stop-color="#b6fad7" stop-opacity="0"/></linearGradient>
+  <filter id="soft"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v780H0z"/>
+<ellipse fill="url(#haze)" cx="743" cy="223" rx="705" ry="312"/>
+<g fill="none" stroke="#d3e6fa" stroke-linecap="round">
+ <path stroke-width="1.9" opacity=".8" d="M37 88h.1m69 87h.1m79-118h.1m45 155h.1m49-122h.1m60 151h.1m58-164h.1m60 58h.1m47-98h.1m25 180h.1m70-155h.1m69 91h.1m53-92h.1m76 170h.1m61-144h.1m78 71h.1m33-98h.1m57 152h.1m49-82h.1m76 55h.1m39-132h.1m43 220h.1m43-105h.1m54-94h.1m55 157h.1m29-101h.1"/>
+ <path stroke-width="3.2" opacity=".87" d="M115 101h.1m159 50h.1m160 56h.1m217-114h.1m146 55h.1m113-98h.1m167 162h.1m77-112h.1m176 86h.1"/>
+</g>
+<path fill="url(#ribbon)" filter="url(#soft)" d="M-70 173Q154 91 345 161T671 199Q807 167 939 226T1510 132v97q-429 91-570 42T679 244Q525 309 328 220T-70 270Z"/>
+<path fill="none" stroke="#82e9bf" stroke-opacity=".25" stroke-width="9" filter="url(#soft)" d="M-10 212q188-79 355-13t316 32q139-40 278 11t512-58"/>
+<path fill="#263b53" d="m0 465 80-54 58-6 55-58 32-12 39-59 44 24 27 35 61 15 67 63 68-24 54 40 60-64 36-9 56 40 47 30 82-28 62 22 98-65 47 10 21-24 37-14 62-73 50 40 32 3 67 84 98 56v350H0Z"/>
+<path fill="#5c7b92" opacity=".52" d="m225 335 39-59 44 24 27 35 61 15-43-4-22 1-22-19-7 8-35-25-23 19Zm940 18 62-73 50 40 32 3 23 30-41-14-21 6-29-31-15 17-27 11-12-4z"/>
+<path fill="#182c3f" d="m0 527 87-44 68-8 54-43 63 28 37-12 78 73 59-17 65 20 59-48 76 34 112 19 41-34 85 26 79-36 51 11 69-44 76 18 57-34 31 15 76-22 117 52v299H0Z"/>
+<path fill="#122735" d="m0 591 101-30 92 5 112-30 78 39 106 12 73 42 115-27 135 11 83-35 88 17 67-32 103 27 158-39 129 54v175H0Z"/>
+</svg>

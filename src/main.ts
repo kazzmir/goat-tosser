@@ -16,6 +16,7 @@ import { createGoatWalk } from './goat-walk';
 import { createSnowfall } from './snowfall';
 import { createSantaFlyby, santaBonus } from './santa-flyby';
 import { createFrameMeter } from './frame-meter';
+import { backdropForRange } from './sky-backdrops';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -248,11 +249,17 @@ function game() {
   const snowButton = el<HTMLButtonElement>('toggle-snow');
   let developerMode = false, nightMode = false;
   let nightAnchor: T.Vector3 | undefined;
+  const sky = range.querySelector<HTMLElement>('.sky')!;
+  function refreshBackdrop() {
+    const name = backdropForRange(rangeNumber, nightMode, snowfall.flakes.visible);
+    sky.style.backgroundImage = `url("${import.meta.env.BASE_URL}${name}")`;
+  }
   function setNight(night: boolean) {
     if (night !== nightMode) nightAnchor = undefined;
     nightMode = night;
     range.dataset.lighting = night ? 'night' : 'daylight';
     elevationRange.setNight(night);
+    refreshBackdrop();
     spot.light.visible = night;
     renderer.shadowMap.needsUpdate = true;
     portraitFill.intensity = night ? .44 : 1.65;
@@ -265,6 +272,7 @@ function game() {
     range.dataset.weather = snowy ? 'snow' : 'clear';
     elevationRange.setSnow(snowy);
     snowfall.flakes.visible = snowy;
+    refreshBackdrop();
     if (!snowy) { santa.reset(); santaLaugh.pause(); }
     snowButton.setAttribute('aria-pressed', String(snowy));
   }
