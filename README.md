@@ -1,6 +1,6 @@
 # Goat Tosser
 
-A WebGL arcade game set in a procedurally generated alpine range. Toss all eight goats, then reset the range to play again. Light goats fly highest but earn fewer points per meter of vertical drop; heavier goats earn more. Blackwing and the rare Rainbow Hawk can lift the giant; Redtail can’t.
+A WebGL arcade game set in a series of alpine ranges. Toss all eight goats to see your final score and advance to a new mountain. Each range starts with a fresh score and herd. Light goats fly highest but earn fewer points per meter of vertical drop; heavier goats earn more. Blackwing and the rare Rainbow Hawk can lift the giant; Redtail can’t.
 
 ## Run locally
 

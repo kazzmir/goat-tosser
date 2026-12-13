@@ -12,10 +12,25 @@ export function random(seed: number) {
   };
 }
 
-const peaks = [
+const alpinePeaks = [
   [-7, -6, 53, 48, 47], [15, -9, 40, 43, 43], [-23, -13, 30, 34, 39],
   [29, -3, 25, 34, 37], [-30, 8, 19, 31, 31], [7, 20, 24, 42, 32],
 ];
+const dividePeaks = [
+  [-16, -8, 49, 43, 44], [15, -13, 51, 45, 46], [-33, -6, 26, 32, 38],
+  [30, 7, 29, 34, 36], [-13, 19, 23, 36, 33], [13, 20, 19, 37, 30],
+];
+let peaks = alpinePeaks;
+
+function peaksForRange(rangeNumber: number) {
+  const base = rangeNumber % 2 ? alpinePeaks : dividePeaks;
+  if (rangeNumber <= 2) return base;
+  const rng = random(Math.imul(rangeNumber, 8731));
+  return base.map(([x, z, elevation, sx, sz]) => [
+    x + (rng() - .5) * 12, z + (rng() - .5) * 12, elevation * (.91 + rng() * .19),
+    sx * (.88 + rng() * .24), sz * (.88 + rng() * .24),
+  ]);
+}
 
 function rawHeight(x: number, z: number) {
   const r = Math.hypot(x, z);
@@ -68,8 +83,14 @@ function localHeight(x: number, z: number) {
   return rawHeight(x, z);
 }
 
-function mountain() {
-  const rng = random(2190), grid: T.Vector3[][] = [], positions: number[] = [], colors: number[] = [];
+function mountain(rangeNumber: number) {
+  const rng = random(2190 + Math.imul(rangeNumber - 1, 947));
+  const grid: T.Vector3[][] = [], positions: number[] = [], colors: number[] = [];
+  const granite = rangeNumber % 2 === 0;
+  const stone = granite ? new T.Color('#6d7b82') : rock;
+  const deepStone = granite ? new T.Color('#444e58') : rockShade;
+  const groundCover = granite ? new T.Color('#506452') : grass;
+  const brightCover = granite ? new T.Color('#788b71') : meadow;
   for (let j = 0; j <= count; j++) {
     grid[j] = [];
     for (let i = 0; i <= count; i++) {
@@ -86,9 +107,9 @@ function mountain() {
     const pattern = .5 + .5 * Math.cos(x * .38 + z * .16 + Math.sin(z * .55));
     const alpineLine = 25 + 4 * Math.sin(x * .25) + 3 * Math.sin(z * .42 + x * .28);
     const snowLine = 32 + 4 * Math.sin(x * .39 + z * .14) + 2 * Math.cos(z * .55);
-    const color = grass.clone().lerp(meadow, pattern * .70);
+    const color = groundCover.clone().lerp(brightCover, pattern * .70);
     if (y < 6) color.lerp(foot, .65 - y * .05);
-    if (y > alpineLine || (up < .73 && y > 8)) color.copy(rockShade).lerp(rock, pattern * .8 + .10);
+    if (y > alpineLine || (up < .73 && y > 8)) color.copy(deepStone).lerp(stone, pattern * .8 + .10);
     if (y > snowLine && (up > .66 || y > 44)) color.copy(ice).lerp(snow, .45 + .55 * pattern);
     color.multiplyScalar(.88 + rng() * .24);
     for (const v of [a, b, c]) {
@@ -122,8 +143,8 @@ const flat = (color: string) => new T.MeshStandardMaterial({ color, flatShading:
 const foliageMat = flat('#ffffff');
 const transform = new T.Object3D();
 
-function scatter(scene: T.Group) {
-  const rng = random(87);
+function scatter(scene: T.Group, rangeNumber: number) {
+  const rng = random(87 + Math.imul(rangeNumber - 1, 241));
   const trees: { x: number; y: number; z: number; s: number; angle: number; color: T.Color }[] = [];
   for (let i = 0; i < 2300; i++) {
     const a = rng() * Math.PI * 2, r = 24 + rng() * 57;
@@ -169,8 +190,9 @@ function scatter(scene: T.Group) {
   scene.add(rocks);
 }
 
-export function landscape(scene: T.Scene) {
-  scene.fog = new T.FogExp2('#a3aa8e', .0025);
+export function landscape(scene: T.Scene, rangeNumber = 1) {
+  peaks = peaksForRange(rangeNumber);
+  scene.fog = new T.FogExp2(rangeNumber % 2 ? '#a3aa8e' : '#a0aeb1', .0025);
   const hemi = new T.HemisphereLight('#e6f2e5', '#535849', 2.05);
   const sun = new T.DirectionalLight('#ffe2aa', 2.5);
   sun.position.set(-47, 67, 34);
@@ -178,9 +200,9 @@ export function landscape(scene: T.Scene) {
   rim.position.set(40, 28, -46);
   const terrain = new T.Group();
   terrain.scale.set(terrainWidthScale, terrainHeightScale, terrainWidthScale);
-  const surface = mountain();
+  const surface = mountain(rangeNumber);
   terrain.add(surface);
-  scatter(terrain);
+  scatter(terrain, rangeNumber);
   scene.add(hemi, sun, rim, terrain);
   surface.geometry.computeBoundingBox();
   const bounds = surface.geometry.boundingBox!;

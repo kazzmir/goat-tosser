@@ -16,6 +16,10 @@ const markers = el('markers'), dialog = el<HTMLDialogElement>('help-dialog');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
 const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
+const rangeClear = el('range-clear'), finalScore = el('range-final-score'), nextRange = el<HTMLButtonElement>('next-range');
+const requestedRange = Number(new URLSearchParams(location.search).get('range'));
+const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 && requestedRange < Number.MAX_SAFE_INTEGER ? requestedRange : 1;
+document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
 let audio: AudioContext | undefined;
 let muted = true;
 
@@ -52,7 +56,7 @@ function game() {
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
   }
-  const scene = new T.Scene(), elevationRange = landscape(scene);
+  const scene = new T.Scene(), elevationRange = landscape(scene, rangeNumber);
   const terrainRelief = elevationRange.summit - elevationRange.floor;
   const ambient = createAmbientBirds(scene, elevationRange, height);
   const rainbowTrail = createRainbowTrail(scene);
@@ -121,10 +125,16 @@ function game() {
   const farSide = 80 * terrainWidthScale;
   let fallApex = 0;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const starts = [
+  const lineup = [
     [-.82, 38, 'light'], [-.44, 22, 'standard'], [-.44, 46, 'light'], [.08, 29, 'giant'],
     [.44, 14, 'heavy'], [.73, 40, 'standard'], [1.03, 26, 'heavy'], [1.35, 46, 'standard'],
   ] as const;
+  const placement = random(Math.imul(rangeNumber, 6113));
+  const starts = lineup.map(([angle, radius, kind]) => [
+    rangeNumber === 1 ? angle : angle + (placement() - .5) * .35,
+    rangeNumber === 1 ? radius : radius + (placement() - .5) * 8,
+    kind,
+  ] as const);
   type Goat = ReturnType<typeof goat> & {
     angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean;
     marker: HTMLDivElement; shade: T.Mesh; profile: GoatProfile; tossesByHawk: ReturnType<typeof tossFor>[];
@@ -267,13 +277,19 @@ function game() {
     goats.forEach(g => { g.alive = true; g.group.visible = true; g.angle = starts[g.index][0]; g.group.rotation.set(0, 0, 0); });
     tossesLabel.textContent = shotsLabel.textContent = '00'; totalScore.textContent = '0';
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
-    scoreReveal.hide();
+    scoreReveal.hide(); rangeClear.hidden = true;
     wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
     aim.set(.5, .52); usePointerAim = false; touchAim = undefined;
     setPhase('ready', 'HAWK READY');
     if (!initial) notify('RANGE RESTOCKED');
   }
   el('reset').addEventListener('click', () => reset());
+  nextRange.addEventListener('click', () => {
+    if (tosses !== tossGoal) return;
+    const url = new URL(location.href);
+    url.searchParams.set('range', String(rangeNumber + 1));
+    location.assign(url);
+  });
 
   function pointer(e: PointerEvent) {
     const box = viewport.getBoundingClientRect();
@@ -526,13 +542,21 @@ function game() {
         totalScore.textContent = totalPoints.toLocaleString('en-US');
         landedScore.textContent = String(points);
         scoreDistance.textContent = `${(points / grabbed.profile.pointsPerMeter).toFixed(1)} M FALL`;
-        scoreReveal.show(points, theoreticalMaximum);
         p.y = ground; spawnBurst(p);
         grabbed.alive = false; model.visible = false; grabbed = undefined; flightToss = undefined;
         tosses++; tossesLabel.textContent = pad(tosses); cue('land');
         if (returning) setPhase('return', 'RECALLING HAWK');
         else readyHawk();
-        notify(tosses === tossGoal ? `RANGE CLEARED · ${tossGoal} / ${tossGoal}` : 'DIRECT HIT · GOAT TOSSED');
+        if (tosses === tossGoal) {
+          scoreReveal.hide();
+          toastUntil = 0; toast.classList.remove('show');
+          finalScore.textContent = totalScore.textContent;
+          rangeClear.hidden = false;
+          nextRange.focus({ preventScroll: true });
+        } else {
+          scoreReveal.show(points, theoreticalMaximum);
+          notify('DIRECT HIT · GOAT TOSSED');
+        }
       }
     }
   }
