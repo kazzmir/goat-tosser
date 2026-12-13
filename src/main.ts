@@ -82,7 +82,7 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
   }
   if (!audio || !masterBus || audio.state !== 'running') return;
   const osc = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime;
-  const [from, to, length] = { grab: [610, 940, .12], miss: [160, 55, .20] }[kind];
+  const [from, to, length] = { grab: [150, 235, .15], miss: [160, 55, .20] }[kind];
   osc.type = 'triangle';
   osc.frequency.setValueAtTime(from, t);
   osc.frequency.exponentialRampToValueAtTime(to, t + length);
