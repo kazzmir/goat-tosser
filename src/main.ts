@@ -25,11 +25,20 @@ const rangeNumber = Number.isSafeInteger(requestedRange) && requestedRange > 0 &
 document.querySelectorAll('[data-range-number]').forEach(label => { label.textContent = String(rangeNumber).padStart(2, '0'); });
 let audio: AudioContext | undefined;
 let muted = true;
+const hawkCry = new Audio(`${import.meta.env.BASE_URL}audio/hawk-launch.mp3`);
+hawkCry.preload = 'auto';
+hawkCry.volume = .58;
 
 function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
-  if (muted || !audio || audio.state !== 'running') return;
+  if (muted) return;
+  if (kind === 'launch') {
+    hawkCry.currentTime = 0;
+    void hawkCry.play().catch(() => {});
+    return;
+  }
+  if (!audio || audio.state !== 'running') return;
   const osc = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime;
-  const [from, to, length] = { launch: [380, 125, .25], grab: [610, 940, .12], land: [116, 27, .32], miss: [160, 55, .20] }[kind];
+  const [from, to, length] = { grab: [610, 940, .12], land: [116, 27, .32], miss: [160, 55, .20] }[kind];
   osc.type = kind === 'land' ? 'sawtooth' : 'triangle';
   osc.frequency.setValueAtTime(from, t);
   osc.frequency.exponentialRampToValueAtTime(to, t + length);
@@ -42,6 +51,7 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
 sound.addEventListener('click', () => {
   muted = !muted;
   if (!muted) { audio ??= new AudioContext(); void audio.resume().catch(() => {}); }
+  else hawkCry.pause();
   sound.setAttribute('aria-pressed', String(!muted));
   sound.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound');
   sound.querySelector('span')!.textContent = muted ? 'SOUND OFF' : 'SOUND ON';

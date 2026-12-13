@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game uses TypeScript, Vite and Three.js. All scenery and models are generated from geometry or drawn as SVG; sound effects use Web Audio.
+You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game uses TypeScript, Vite and Three.js. Scenery and models are generated from geometry or drawn as SVG. The launch uses a recorded hawk call, and other cues use Web Audio. See [audio credits](public/audio/CREDITS.md).
 
 ## Controls
 
