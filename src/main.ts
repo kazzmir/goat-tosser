@@ -574,7 +574,7 @@ function game() {
       g.shade.visible = true; g.shade.position.copy(g.group.position).y += .075;
       g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * .33; });
     }
-    if (ambient.update(dt, camera.position) && phase === 'ready') notify('RAINBOW BIRD SPOTTED');
+    ambient.update(dt, camera.position);
     updateFlight(dt);
     updateReturn(dt);
     const rainbowFlying = activeHawk.profile.appearance === 'rainbow' && activeHawk.bird.group.visible;

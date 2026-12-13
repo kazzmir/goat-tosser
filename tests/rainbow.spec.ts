@@ -75,6 +75,7 @@ test('hitting a rainbow bird unlocks a selectable hawk with two charges', async 
     return !marker.hidden && box.x > innerWidth * .30 && box.x < innerWidth * .70;
   }, undefined, { timeout: 35_000 });
   const marker = page.locator('#rainbow-marker');
+  await expect(page.locator('#toast')).toBeEmpty();
   await expect(async () => {
     const box = (await marker.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
