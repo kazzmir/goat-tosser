@@ -129,7 +129,9 @@ function game() {
   const developerModeButton = el<HTMLButtonElement>('developer-mode'), developerTools = el('developer-tools');
   const daylightButton = el<HTMLButtonElement>('set-daylight'), nightButton = el<HTMLButtonElement>('set-night');
   let developerMode = false, nightMode = false;
+  let nightAnchor: T.Vector3 | undefined;
   function setNight(night: boolean) {
+    if (night !== nightMode) nightAnchor = undefined;
     nightMode = night;
     range.dataset.lighting = night ? 'night' : 'daylight';
     elevationRange.setNight(night);
@@ -335,7 +337,7 @@ function game() {
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
     scoreReveal.hide(); rangeClear.hidden = true;
     wantedAzimuth = azimuth = .22; wantedElevation = elevation = .245;
-    aim.set(.5, .52); usePointerAim = false; touchAim = undefined;
+    aim.set(.5, .52); usePointerAim = false; touchAim = undefined; nightAnchor = undefined;
     setPhase('ready', 'HAWK READY');
     if (!initial) notify('RANGE RESTOCKED');
   }
@@ -347,6 +349,22 @@ function game() {
     location.assign(url);
   });
 
+  function terrainAim(out: T.Vector3) {
+    for (let t = launchOffset; t <= maxAimDistance; t += .6) {
+      ray.ray.at(t, out);
+      if (out.y <= height(out.x, out.z)) return;
+    }
+    ray.ray.at(maxAimDistance, out);
+  }
+
+  function pinNightAim(replace = false) {
+    if (!nightMode || (nightAnchor && !replace)) return;
+    const ax = usePointerAim ? aim.x : .5, ay = usePointerAim ? aim.y : .52;
+    ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
+    nightAnchor ??= new T.Vector3();
+    terrainAim(nightAnchor);
+  }
+
   function pointer(e: PointerEvent) {
     const box = viewport.getBoundingClientRect();
     aim.set(T.MathUtils.clamp((e.clientX - box.left) / width, 0, 1), T.MathUtils.clamp((e.clientY - box.top) / viewHeight, 0, 1));
@@ -357,12 +375,12 @@ function game() {
   viewport.addEventListener('pointerleave', () => { hovered = false; });
   viewport.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0 || drag) return;
-    pointer(e); viewport.setPointerCapture(e.pointerId);
+    pointer(e); pinNightAim(true); viewport.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, az: wantedAzimuth, elev: wantedElevation, moved: false };
   });
   viewport.addEventListener('pointermove', e => {
     if (!e.isPrimary) return;
-    if (!drag) { pointer(e); return; }
+    if (!drag) { pointer(e); nightAnchor = undefined; return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.hypot(dx, dy) > 5) drag.moved = true;
     if (drag.moved) {
@@ -385,7 +403,7 @@ function game() {
   viewport.addEventListener('pointerup', e => endDrag(e));
   viewport.addEventListener('pointercancel', e => endDrag(e, true));
   viewport.addEventListener('lostpointercapture', e => endDrag(e, true));
-  function orbit(angle: number) { wantedAzimuth += angle; usePointerAim = false; touchAim = undefined; }
+  function orbit(angle: number) { pinNightAim(); wantedAzimuth += angle; usePointerAim = false; touchAim = undefined; }
   el('orbit-left').addEventListener('click', () => orbit(-.29));
   el('orbit-right').addEventListener('click', () => orbit(.29));
   window.addEventListener('keydown', e => {
@@ -395,7 +413,7 @@ function game() {
     if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('button, a'))) { e.preventDefault(); launch(); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); orbit(e.key === 'ArrowLeft' ? -.12 : .12); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault(); usePointerAim = false; touchAim = undefined;
+      e.preventDefault(); pinNightAim(); usePointerAim = false; touchAim = undefined;
       wantedElevation = T.MathUtils.clamp(wantedElevation + (e.key === 'ArrowUp' ? .075 : -.075), .07, .7);
     }
   });
@@ -465,11 +483,7 @@ function game() {
         travel = aimPoint.distanceTo(origin) / profile.flightSpeed;
       }
     } else {
-      ray.ray.at(maxAimDistance, aimPoint);
-      for (let t = launchOffset; t <= maxAimDistance; t += .6) {
-        ray.ray.at(t, v);
-        if (v.y <= height(v.x, v.z)) { aimPoint.copy(v); break; }
-      }
+      terrainAim(aimPoint);
     }
     direction.subVectors(aimPoint, origin).normalize();
     outboundAxis.set(-camera.position.x, 0, -camera.position.z).normalize();
@@ -683,7 +697,8 @@ function game() {
     if (bits.length) spray.instanceMatrix.needsUpdate = true;
     const { ax, ay, px, py } = selectTarget();
     // The light belongs to the perch, even when the rendered view rides on the hawk.
-    if (watchedToss) spot.aimAt(camera.position, watchedToss.point);
+    const spotTarget = watchedToss?.point ?? nightAnchor;
+    if (spotTarget) spot.aimAt(camera.position, spotTarget);
     else spot.point(camera, ax * 2 - 1, 1 - ay * 2);
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
     reticle.style.visibility = riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';

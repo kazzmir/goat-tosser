@@ -56,6 +56,40 @@ test('Hawk View flies away from the night spotlight without moving it off the pe
   })).toBe(true);
 });
 
+test('night lighting stays on the clicked terrain while dragging or orbiting with keys', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 680 });
+  await page.route('**/src/main.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const draw = 'renderer.render(scene, view);';
+    const probe = `window.__orbitSpot = {
+      point: spot.light.target.position.toArray(), pinned: Boolean(nightAnchor),
+    }; ${draw}`;
+    await route.fulfill({ response, body: source.replace(draw, probe) });
+  });
+  await page.goto('/?range=2');
+  const bearing = page.locator('#bearing');
+  await expect(bearing).toHaveText('013°');
+  await expect(page.locator('canvas')).toBeVisible();
+  const box = (await page.locator('#viewport').boundingBox())!;
+  const x = box.x + box.width * .43, y = box.y + box.height * .42;
+  const light = () => page.evaluate(() => {
+    return (window as Window & { __orbitSpot?: { point: number[]; pinned: boolean } }).__orbitSpot;
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect.poll(async () => (await light())?.pinned).toBe(true);
+  const initial = (await light())!.point;
+  await page.mouse.move(x + 120, y + 12, { steps: 5 });
+  await page.mouse.up();
+  await expect(bearing).not.toHaveText('013°');
+  await expect.poll(async () => (await light())?.point).toEqual(initial);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await light())?.point).toEqual(initial);
+  await page.mouse.move(x + 70, y + 85);
+  await expect.poll(async () => (await light())?.pinned).toBe(false);
+});
+
 test('Range 02 starts at night and developer tools change lighting and spawn a rainbow bird', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 680 });
   await page.route('**/src/ambient-birds.ts*', async route => {
