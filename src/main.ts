@@ -12,6 +12,7 @@ import { aimHawkCamera, placeHawkCamera } from './hawk-view';
 import { createAimSpotlight } from './night-light';
 import { createWindAmbience } from './wind-ambience';
 import { clockLabel, rangeRules } from './range-rules';
+import { createGoatWalk } from './goat-walk';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -285,7 +286,7 @@ function game() {
     kind === 'giant' && !rules.upgrades ? 'standard' : kind,
   ] as const);
   type Goat = ReturnType<typeof goat> & {
-    angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean;
+    walk: ReturnType<typeof createGoatWalk>; offset: number; index: number; alive: boolean;
     shade: T.Mesh; profile: GoatProfile; tossesByHawk: ReturnType<typeof tossFor>[];
   };
   const carryHeight = (g: Goat) => 2.1 * g.profile.size;
@@ -298,7 +299,13 @@ function game() {
     const model = goat(profile), shade = shadow();
     shade.scale.setScalar(profile.size);
     scene.add(model.group, shade);
-    return { ...model, profile, tossesByHawk, angle, radius, index, shade, speed: (.047 + rng() * .029) * (1 - .18 * (profile.size - 1)) * (index % 2 ? 1 : -1), offset: rng() * 6.28, alive: true };
+    const angularSpeed = (.047 + rng() * .029) * (1 - .18 * (profile.size - 1)) * (index % 2 ? 1 : -1);
+    const offset = rng() * 6.28;
+    const walk = createGoatWalk({
+      angle, radius: radius * terrainWidthScale, angularSpeed, sway: 2.1 * terrainWidthScale, offset,
+      floor: elevationRange.floor, summit: elevationRange.summitPoint, firstSummit: index === 4,
+    }, height, random(Math.imul(rangeNumber, 5939) + index * 269));
+    return { ...model, profile, tossesByHawk, walk, index, shade, offset, alive: true };
   });
   const tossGoal = goats.filter(g => g.tossesByHawk.some(Boolean)).length;
   const tossWithActiveHawk = (g: Goat) => g.tossesByHawk[activeHawk.index];
@@ -477,7 +484,7 @@ function game() {
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
-    goats.forEach(g => { g.alive = true; g.group.visible = true; g.angle = starts[g.index][0]; g.group.rotation.set(0, 0, 0); });
+    goats.forEach(g => { g.alive = true; g.group.visible = true; g.walk(0, g.group.position); g.group.rotation.set(0, 0, 0); });
     tossesLabel.textContent = shotsLabel.textContent = '00'; totalScore.textContent = '0';
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
     scoreReveal.hide(); rangeClear.hidden = true;
@@ -565,10 +572,7 @@ function game() {
   });
 
   function goatPoint(g: Goat, elapsed: number, out: T.Vector3) {
-    const a = g.angle + g.speed * elapsed;
-    const radius = terrainWidthScale * (g.radius + 2.1 * Math.sin((current + elapsed) * .34 + g.offset));
-    const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
-    return out.set(x, height(x, z), z);
+    return g.walk(current + elapsed, out);
   }
 
   function visible(point: T.Vector3, view = camera) {
@@ -795,6 +799,7 @@ function game() {
   }
 
   reset(true);
+  const goatHeading = new T.Vector3();
   let last = performance.now();
   renderer.setAnimationLoop(time => {
     const dt = Math.min(.036, Math.max(0, (time - last) / 1000)); last = time; current += dt;
@@ -807,11 +812,13 @@ function game() {
     updateRangeClock(performance.now());
     for (const g of goats) {
       if (rangeFinished || !g.alive || g === grabbed) continue;
-      g.angle += dt * g.speed;
       goatPoint(g, 0, g.group.position);
-      g.group.rotation.y = Math.atan2(Math.cos(g.angle) * g.speed, -Math.sin(g.angle) * g.speed);
+      goatPoint(g, .07, goatHeading).sub(g.group.position);
+      const pace = Math.hypot(goatHeading.x, goatHeading.z) / .07;
+      if (pace > .04) g.group.rotation.y = Math.atan2(goatHeading.x, goatHeading.z);
       g.shade.visible = true; g.shade.position.copy(g.group.position).y += .075;
-      g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * .33; });
+      const stride = .33 * Math.min(1, pace / 2);
+      g.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(current * 6.8 + g.offset + (i === 0 || i === 3 ? 0 : Math.PI)) * stride; });
     }
     if (!rangeFinished) {
       ambient.update(dt, camera.position, rules.upgrades);

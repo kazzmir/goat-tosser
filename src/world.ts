@@ -208,6 +208,14 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
   scene.add(hemi, sun, rim, terrain);
   surface.geometry.computeBoundingBox();
   const bounds = surface.geometry.boundingBox!;
+  const vertices = surface.geometry.getAttribute('position');
+  const summitPoint = new T.Vector3();
+  for (let i = 0; i < vertices.count; i++) {
+    if (vertices.getY(i) === bounds.max.y) {
+      summitPoint.set(vertices.getX(i) * terrainWidthScale, bounds.max.y * terrainHeightScale, vertices.getZ(i) * terrainWidthScale);
+      break;
+    }
+  }
   function setNight(night: boolean) {
     hemi.intensity = night ? .12 : 2.05;
     hemi.color.set(night ? '#729dca' : '#e6f2e5');
@@ -218,7 +226,7 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
     rim.color.set(night ? '#829dc9' : '#b8d7cf');
     fog.color.set(night ? '#1a2839' : dayFog);
   }
-  return { floor: bounds.min.y * terrainHeightScale, summit: bounds.max.y * terrainHeightScale, setNight };
+  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight };
 }
 
 const white = flat('#f3e6ce');
