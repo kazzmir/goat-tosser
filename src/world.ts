@@ -85,7 +85,8 @@ function localHeight(x: number, z: number) {
 
 function mountain(rangeNumber: number) {
   const rng = random(2190 + Math.imul(rangeNumber - 1, 947));
-  const grid: T.Vector3[][] = [], positions: number[] = [], colors: number[] = [];
+  const grid: T.Vector3[][] = [], positions: number[] = [], colors: number[] = [], winterColors: number[] = [];
+  const powder = new T.Color('#e0ecf6'), packed = new T.Color('#8da4b9');
   const granite = rangeNumber % 2 === 0;
   const stone = granite ? new T.Color('#6d7b82') : rock;
   const deepStone = granite ? new T.Color('#444e58') : rockShade;
@@ -111,10 +112,15 @@ function mountain(rangeNumber: number) {
     if (y < 6) color.lerp(foot, .65 - y * .05);
     if (y > alpineLine || (up < .73 && y > 8)) color.copy(deepStone).lerp(stone, pattern * .8 + .10);
     if (y > snowLine && (up > .66 || y > 44)) color.copy(ice).lerp(snow, .45 + .55 * pattern);
-    color.multiplyScalar(.88 + rng() * .24);
+    const tone = .88 + rng() * .24;
+    color.multiplyScalar(tone);
+    const coverage = (.56 + .44 * T.MathUtils.smoothstep(y, 0, 18)) * (.12 + .88 * T.MathUtils.smoothstep(up, .43, .86));
+    const winter = color.clone().lerp(packed, .22).lerp(packed.clone().lerp(powder, .55 + .42 * pattern).multiplyScalar(tone), coverage);
     for (const v of [a, b, c]) {
       positions.push(v.x, v.y, v.z);
-      colors.push(color.r, color.g, color.b, 1 - T.MathUtils.smoothstep(Math.hypot(v.x, v.z), 68, 87));
+      const alpha = 1 - T.MathUtils.smoothstep(Math.hypot(v.x, v.z), 68, 87);
+      colors.push(color.r, color.g, color.b, alpha);
+      winterColors.push(winter.r, winter.g, winter.b, alpha);
     }
   }
   for (let j = 0; j < count; j++) for (let i = 0; i < count; i++) {
@@ -126,9 +132,11 @@ function mountain(rangeNumber: number) {
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
+  const regular = new T.Float32BufferAttribute(colors, 4), winter = new T.Float32BufferAttribute(winterColors, 4);
+  geo.setAttribute('color', regular);
   geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, alphaTest: .02 }));
+  mesh.name = 'mountain-surface';
   // Fill opaque terrain depth first, then blend only its soft outer edge.
   const depth = new T.Mesh(geo, mesh.material.clone());
   depth.material.transparent = false;
@@ -136,7 +144,7 @@ function mountain(rangeNumber: number) {
   depth.material.alphaTest = .99;
   mesh.add(depth);
   mesh.renderOrder = -1;
-  return mesh;
+  return { mesh, setSnow: (enabled: boolean) => geo.setAttribute('color', enabled ? winter : regular) };
 }
 
 const flat = (color: string) => new T.MeshStandardMaterial({ color, flatShading: true, roughness: 1 });
@@ -188,6 +196,18 @@ function scatter(scene: T.Group, rangeNumber: number) {
     rocks.setColorAt(i, (y > 34 ? ice : rockShade).clone().lerp(rock, rng() * .65));
   }
   scene.add(rocks);
+  const frost = new T.Color('#b5cbda');
+  const tint = new T.Color();
+  return (snowy: boolean) => {
+    trees.forEach(({ color }, i) => {
+      for (let tier = 0; tier < 3; tier++) {
+        tint.copy(color).multiplyScalar(.86 + tier * .11);
+        if (snowy) tint.lerp(frost, .17 + tier * .27);
+        pine.setColorAt(i * 3 + tier, tint);
+      }
+    });
+    if (pine.instanceColor) pine.instanceColor.needsUpdate = true;
+  };
 }
 
 export function landscape(scene: T.Scene, rangeNumber = 1) {
@@ -202,9 +222,9 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
   rim.position.set(40, 28, -46);
   const terrain = new T.Group();
   terrain.scale.set(terrainWidthScale, terrainHeightScale, terrainWidthScale);
-  const surface = mountain(rangeNumber);
+  const ground = mountain(rangeNumber), surface = ground.mesh;
   terrain.add(surface);
-  scatter(terrain, rangeNumber);
+  const frostTrees = scatter(terrain, rangeNumber);
   scene.add(hemi, sun, rim, terrain);
   surface.geometry.computeBoundingBox();
   const bounds = surface.geometry.boundingBox!;
@@ -216,17 +236,23 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
       break;
     }
   }
-  function setNight(night: boolean) {
-    hemi.intensity = night ? .12 : 2.05;
-    hemi.color.set(night ? '#729dca' : '#e6f2e5');
-    hemi.groundColor.set(night ? '#333c54' : '#535849');
-    sun.intensity = night ? .06 : 2.5;
-    sun.color.set(night ? '#99b9ff' : '#ffe2aa');
+  let night = false, snowy = false;
+  function refreshLighting() {
+    hemi.intensity = night ? .12 : snowy ? 2.1 : 2.05;
+    hemi.color.set(night ? '#729dca' : snowy ? '#dbeafb' : '#e6f2e5');
+    hemi.groundColor.set(night ? '#333c54' : snowy ? '#8290a0' : '#535849');
+    sun.intensity = night ? .06 : snowy ? 1.15 : 2.5;
+    sun.color.set(night ? '#99b9ff' : snowy ? '#e5eaf3' : '#ffe2aa');
     rim.intensity = night ? .15 : .65;
     rim.color.set(night ? '#829dc9' : '#b8d7cf');
-    fog.color.set(night ? '#1a2839' : dayFog);
+    fog.color.set(night ? '#1a2839' : snowy ? '#aabac8' : dayFog);
+    fog.density = snowy ? .0037 : .0025;
   }
-  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight };
+  function setNight(enabled: boolean) { night = enabled; refreshLighting(); }
+  function setSnow(enabled: boolean) {
+    snowy = enabled; ground.setSnow(enabled); frostTrees(enabled); refreshLighting();
+  }
+  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight, setSnow };
 }
 
 const white = flat('#f3e6ce');

@@ -13,6 +13,7 @@ import { createAimSpotlight } from './night-light';
 import { createWindAmbience } from './wind-ambience';
 import { clockLabel, rangeRules } from './range-rules';
 import { createGoatWalk } from './goat-walk';
+import { createSnowfall } from './snowfall';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -157,6 +158,7 @@ function game() {
   }
   const scene = new T.Scene(), elevationRange = landscape(scene, rangeNumber);
   const spot = createAimSpotlight(scene);
+  const snowfall = createSnowfall(scene);
   const terrainRelief = elevationRange.summit - elevationRange.floor;
   const ambient = createAmbientBirds(scene, elevationRange, height);
   const rainbowTrail = createRainbowTrail(scene);
@@ -225,6 +227,7 @@ function game() {
 
   const developerModeButton = el<HTMLButtonElement>('developer-mode'), developerTools = el('developer-tools');
   const daylightButton = el<HTMLButtonElement>('set-daylight'), nightButton = el<HTMLButtonElement>('set-night');
+  const snowButton = el<HTMLButtonElement>('toggle-snow');
   let developerMode = false, nightMode = false;
   let nightAnchor: T.Vector3 | undefined;
   function setNight(night: boolean) {
@@ -239,7 +242,14 @@ function game() {
     daylightButton.setAttribute('aria-pressed', String(!night));
     nightButton.setAttribute('aria-pressed', String(night));
   }
+  function setSnow(snowy: boolean) {
+    range.dataset.weather = snowy ? 'snow' : 'clear';
+    elevationRange.setSnow(snowy);
+    snowfall.flakes.visible = snowy;
+    snowButton.setAttribute('aria-pressed', String(snowy));
+  }
   setNight(rangeNumber % 4 === 2);
+  setSnow(rangeNumber % 4 === 0);
   developerModeButton.addEventListener('click', () => {
     developerMode = !developerMode;
     developerModeButton.setAttribute('aria-pressed', String(developerMode));
@@ -251,6 +261,7 @@ function game() {
   });
   daylightButton.addEventListener('click', () => { if (developerMode) setNight(false); });
   nightButton.addEventListener('click', () => { if (developerMode) setNight(true); });
+  snowButton.addEventListener('click', () => { if (developerMode) setSnow(!snowfall.flakes.visible); });
   el('add-rainbow').addEventListener('click', () => {
     if (!developerMode) return;
     ambient.collectRainbow();
@@ -863,6 +874,7 @@ function game() {
       : rainbowLocked ? 'RAINBOW BIRD · IN RANGE'
       : locked ? `G-${pad(locked.index + 1)} · ${locked.profile.weightKg} KG · ${blocked ? 'TOO HEAVY' : locked.profile.name.toUpperCase()}` : '';
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
+    snowfall.update(dt, time / 1000, view.position, viewHeight * renderer.getPixelRatio(), nightMode);
     renderer.clear();
     renderer.render(scene, view);
     if (!flying && !hawkView) {

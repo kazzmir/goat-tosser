@@ -19,7 +19,7 @@ You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game use
 - **Switch hawks:** Click a portrait or press **1** for Redtail or **2** for Blackwing. The active hawk must be perched. Hitting a rare rainbow bird unlocks two Rainbow Hawk flights (**3**).
 - **Hawk View:** Press **H** or click the eye button near the portraits to toggle first-person flight.
 - **Reset:** Use the circular-arrow button in Range Stats to restart the current range. **New Game** in the header returns to Range 01.
-- **Night ranges:** The reticle aims a spotlight in the dark. Enable Developer mode from the help dialog to switch lighting or spawn a rainbow bird.
+- **Night and snow:** The reticle aims a spotlight in the dark. Range 04 introduces snow and shifting winds. Enable Developer mode from the help dialog to switch lighting, toggle snow, or spawn a rainbow bird.
 
 ## Verify
 

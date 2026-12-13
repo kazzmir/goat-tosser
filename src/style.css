@@ -187,6 +187,9 @@ button:disabled {
 .range[data-lighting="night"] {
   background: #101a2a;
 }
+.range[data-weather="snow"] .sky {
+  background-image: url("/alpine-snow.svg");
+}
 .range[data-lighting="night"] .sky {
   background-image: url("/alpine-night.svg");
 }
