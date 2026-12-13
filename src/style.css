@@ -654,8 +654,43 @@ kbd {
 .space {
   padding: 0 5px;
 }
-.launch {
+.flight-actions {
   justify-self: end;
+  display: grid;
+  grid-template-columns: 132px auto;
+  align-items: center;
+  gap: 15px;
+}
+.stamina {
+  color: #c8d0bf;
+  font: 500 9px var(--mono);
+  letter-spacing: 0.04em;
+}
+.stamina-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  white-space: nowrap;
+}
+.stamina-caption span:last-child {
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+.stamina-track {
+  display: flex;
+  gap: 3px;
+}
+.stamina-track span {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--lime) var(--fill, 100%), #35432f 0);
+}
+.stamina.low {
+  --lime: #e7cea0;
+}
+.launch {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -721,6 +756,16 @@ dialog p {
   color: #cdd5c2;
   font-size: 14px;
   margin-bottom: 0;
+}
+@media (max-width: 1080px) {
+  .flight-actions {
+    grid-template-columns: auto;
+    gap: 6px;
+    padding-block: 8px;
+  }
+  .stamina {
+    grid-row: 2;
+  }
 }
 @media (max-width: 800px) {
   .topbar,

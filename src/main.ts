@@ -2,6 +2,7 @@ import * as T from 'three';
 import { goat, hawk, height, landscape, random, shadow, terrainWidthScale } from './world';
 import { createScoreReveal } from './score-reveal';
 import { createIdleHawk } from './idle-hawk';
+import { HawkStamina, rechargeMilliseconds, staminaCapacity } from './stamina';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -55,6 +56,11 @@ function game() {
   viewport.append(renderer.domElement);
   const camera = new T.PerspectiveCamera(41, 1, .25, 355);
   const bird = hawk(); scene.add(bird.group);
+  const stamina = new HawkStamina();
+  const staminaPanel = el('stamina'), staminaMeter = el('stamina-meter'), staminaReadout = el('stamina-readout');
+  const staminaSegments = Array.from({ length: staminaCapacity }, () => document.createElement('span'));
+  staminaMeter.append(...staminaSegments);
+  staminaMeter.setAttribute('aria-valuemax', String(staminaCapacity));
   const portrait = new T.Scene(), portraitCamera = new T.PerspectiveCamera(41, 1, .25, 20);
   const idleHawk = createIdleHawk();
   const portraitKey = new T.DirectionalLight('#ffe3b6', 2.55);
@@ -107,11 +113,35 @@ function game() {
   const streak = new T.Mesh(new T.CylinderGeometry(.09, .016, 1, 5), new T.MeshBasicMaterial({ color: '#f2edbb', transparent: true, opacity: .68, depthWrite: false }));
   scene.add(streak);
 
+  const statusText = status.querySelector('b')!;
+  let lastStamina = -1;
+
+  function updateStamina(now = performance.now()) {
+    const available = stamina.available(now), flights = Math.floor(available);
+    const recovering = phase === 'ready' && tosses < goats.length && flights === 0;
+    const seconds = Math.ceil((1 - available) * rechargeMilliseconds / 1000);
+    const readout = recovering ? `NEXT ${seconds}s` : `${flights} / ${staminaCapacity}`;
+    if (staminaReadout.textContent !== readout) staminaReadout.textContent = readout;
+    staminaPanel.classList.toggle('low', flights === 0);
+    launchButton.disabled = phase !== 'ready' || tosses === goats.length || flights === 0;
+    status.classList.toggle('busy', phase !== 'ready' || recovering);
+    if (phase === 'ready' && tosses < goats.length) {
+      const text = recovering ? 'RECOVERING STAMINA' : 'HAWK READY';
+      if (statusText.textContent !== text) statusText.textContent = text;
+    }
+    if (lastStamina !== available) {
+      lastStamina = available;
+      staminaMeter.setAttribute('aria-valuenow', String(Number(available.toFixed(2))));
+      staminaSegments.forEach((bar, i) => bar.style.setProperty('--fill', `${T.MathUtils.clamp(available - i, 0, 1) * 100}%`));
+    }
+    const valueText = recovering ? `Next flight in ${seconds} seconds` : `${flights} of ${staminaCapacity} flights available`;
+    if (staminaMeter.getAttribute('aria-valuetext') !== valueText) staminaMeter.setAttribute('aria-valuetext', valueText);
+  }
+
   function setPhase(next: typeof phase, text: string) {
     phase = next; phaseStart = current;
-    status.querySelector('b')!.textContent = text;
-    status.classList.toggle('busy', phase !== 'ready');
-    launchButton.disabled = phase !== 'ready' || tosses === goats.length;
+    if (next !== 'ready' || tosses === goats.length) statusText.textContent = text;
+    updateStamina();
   }
 
   function notify(text: string) {
@@ -156,6 +186,7 @@ function game() {
 
   function reset(initial = false) {
     current = 0; shots = 0; tosses = 0; totalPoints = 0; grabbed = undefined; locked = undefined; returning = false;
+    stamina.reset(performance.now());
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; bird.group.visible = false; streak.visible = false;
@@ -254,7 +285,7 @@ function game() {
   }
 
   function launch() {
-    if (phase !== 'ready' || tosses === goats.length || dialog.open) return;
+    if (phase !== 'ready' || tosses === goats.length || dialog.open || !stamina.launch(performance.now())) return;
     const { ax, ay } = selectTarget();
     ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
     const origin = bird.group.position;
@@ -301,6 +332,7 @@ function game() {
     const distance = home.distanceTo(pos), step = returnVelocity * dt;
     if (distance <= step + .5) {
       returning = false; bird.group.visible = false;
+      stamina.perch(performance.now());
       if (phase === 'return') readyHawk();
       return;
     }
@@ -420,6 +452,7 @@ function game() {
     }
     updateFlight(dt);
     updateReturn(dt);
+    updateStamina();
     updateFallScore();
     bits.forEach((bit, i) => {
       bit.p.addScaledVector(bit.v, dt); bit.v.y -= 21 * dt;

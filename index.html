@@ -176,10 +176,23 @@
         <div><kbd>←</kbd><kbd>→</kbd> <span>Orbit</span></div>
         <div><kbd class="space">SPACE</kbd> <span>Launch</span></div>
       </div>
-      <button class="launch" id="launch">
-        <img src="/hawk.svg" alt="" /> <span>LAUNCH HAWK</span
-        ><span class="launch-arrow">↗</span>
-      </button>
+      <div class="flight-actions">
+        <div class="stamina" id="stamina">
+          <div class="stamina-caption">
+            <span id="stamina-label">HAWK STAMINA</span>
+            <span id="stamina-readout" aria-hidden="true">3 / 3</span>
+          </div>
+          <div
+            class="stamina-track" id="stamina-meter" role="meter"
+            aria-labelledby="stamina-label" aria-valuemin="0"
+            aria-valuemax="3" aria-valuenow="3"
+          ></div>
+        </div>
+        <button class="launch" id="launch">
+          <img src="/hawk.svg" alt="" /> <span>LAUNCH HAWK</span
+          ><span class="launch-arrow">↗</span>
+        </button>
+      </div>
     </footer>
     <dialog id="help-dialog">
       <button
@@ -203,6 +216,10 @@
       <p>
         Earn 10 points per meter of vertical drop from the top of the toss to
         the landing. The Toss Score panel shows your latest result.
+      </p>
+      <p>
+        The hawk starts with three flights’ worth of stamina and recovers one
+        flight every five seconds while perched.
       </p>
       <p>Toss all eight goats, then hit reset to restock the range.</p>
     </dialog>
