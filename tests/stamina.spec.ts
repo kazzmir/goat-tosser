@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { HawkStamina } from '../src/stamina';
+import { blackwing } from '../src/hawks';
 
 test('three flights spend the reserve, and five perched seconds restore one flight', () => {
   const stamina = new HawkStamina();
@@ -20,6 +21,18 @@ test('three flights spend the reserve, and five perched seconds restore one flig
   expect(stamina.available(70_000)).toBe(3);
   stamina.reset(70_000);
   expect(stamina.available(70_000)).toBe(3);
+});
+
+test('Blackwing regenerates at 80% of Redtail’s rate', () => {
+  const stamina = new HawkStamina(blackwing.staminaBars, blackwing.rechargeMsPerBar);
+  stamina.reset(0);
+  expect(stamina.launch(0)).toBe(true);
+  stamina.perch(1000);
+  expect(stamina.launch(1000)).toBe(true);
+  stamina.perch(2000);
+  expect(stamina.available(7000)).toBe(.8);
+  expect(stamina.launch(8249)).toBe(false);
+  expect(stamina.launch(8250)).toBe(true);
 });
 
 test('the HUD blocks a fourth shot until the hawk recovers enough stamina', async ({ page }) => {

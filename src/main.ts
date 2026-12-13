@@ -2,7 +2,7 @@ import * as T from 'three';
 import { goat, hawk, height, landscape, random, shadow, terrainWidthScale } from './world';
 import { createScoreReveal } from './score-reveal';
 import { createIdleHawk } from './idle-hawk';
-import { HawkStamina, rechargeMilliseconds } from './stamina';
+import { HawkStamina } from './stamina';
 import { goatClasses, goatGravity, grabClearance, pointsForDrop, tossFor, type GoatProfile } from './goat-physics';
 import { defaultHawk, hawkProfiles } from './hawks';
 import './style.css';
@@ -77,7 +77,7 @@ function game() {
     image.src = profile.portrait;
     card.querySelector('.hawk-key')!.textContent = key;
     card.querySelector('.hawk-name')!.textContent = profile.name.toUpperCase();
-    const stamina = new HawkStamina(profile.staminaBars);
+    const stamina = new HawkStamina(profile.staminaBars, profile.rechargeMsPerBar);
     const meter = card.querySelector<HTMLElement>('.stamina-track')!;
     meter.setAttribute('aria-label', `${profile.name} stamina`);
     meter.setAttribute('aria-valuemax', String(stamina.capacity));
@@ -162,7 +162,7 @@ function game() {
     for (const h of roster) {
       const available = h.stamina.available(now), flights = Math.floor(available);
       const recovering = !h.bird.group.visible && flights === 0;
-      const seconds = Math.ceil((1 - available) * rechargeMilliseconds / 1000);
+      const seconds = Math.ceil((1 - available) * h.stamina.rechargeMsPerBar / 1000);
       const readout = recovering ? `NEXT ${seconds}s` : `${flights} / ${h.stamina.capacity}`;
       if (h.readout.textContent !== readout) h.readout.textContent = readout;
       h.card.classList.toggle('selected', h === activeHawk);

@@ -5,7 +5,7 @@ export class HawkStamina {
   private reserve: number;
   private perchedAt: number | undefined;
 
-  constructor(readonly capacity = staminaCapacity) {
+  constructor(readonly capacity = staminaCapacity, readonly rechargeMsPerBar = rechargeMilliseconds) {
     this.reserve = capacity;
   }
 
@@ -16,7 +16,7 @@ export class HawkStamina {
 
   available(now: number) {
     const rested = this.perchedAt === undefined ? 0 : Math.max(0, now - this.perchedAt);
-    return Math.min(this.capacity, this.reserve + rested / rechargeMilliseconds);
+    return Math.min(this.capacity, this.reserve + rested / this.rechargeMsPerBar);
   }
 
   launch(now: number) {
