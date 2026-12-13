@@ -1,4 +1,4 @@
-import { type PerspectiveCamera, Raycaster, type Scene, SpotLight, Vector2 } from 'three';
+import { type PerspectiveCamera, Raycaster, type Scene, SpotLight, Vector2, type Vector3 } from 'three';
 
 export function createAimSpotlight(scene: Scene) {
   const light = new SpotLight('#fff0cb', 8.5, 410, .087, .66, 0);
@@ -14,5 +14,11 @@ export function createAimSpotlight(scene: Scene) {
     light.target.position.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 100);
   }
 
-  return { light, point };
+  function aimAt(origin: Vector3, target: Vector3) {
+    if (!light.visible) return;
+    light.position.copy(origin);
+    light.target.position.copy(target);
+  }
+
+  return { light, point, aimAt };
 }

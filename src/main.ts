@@ -682,7 +682,9 @@ function game() {
     });
     if (bits.length) spray.instanceMatrix.needsUpdate = true;
     const { ax, ay, px, py } = selectTarget();
-    spot.point(view, riding ? 0 : ax * 2 - 1, riding ? 0 : 1 - ay * 2);
+    // The light belongs to the perch, even when the rendered view rides on the hawk.
+    if (watchedToss) spot.aimAt(camera.position, watchedToss.point);
+    else spot.point(camera, ax * 2 - 1, 1 - ay * 2);
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
     reticle.style.visibility = riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
     const blocked = Boolean(locked && !tossWithActiveHawk(locked));

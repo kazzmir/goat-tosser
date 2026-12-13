@@ -26,6 +26,34 @@ test('night greatly dims the ambient light and the spotlight points at the retic
     expect(projected.x).toBeCloseTo(x, 8);
     expect(projected.y).toBeCloseTo(y, 8);
   }
+  const goat = new Vector3(8, 24, 12);
+  spot.aimAt(camera.position, goat);
+  expect(spot.light.position.equals(camera.position)).toBe(true);
+  expect(spot.light.target.position.equals(goat)).toBe(true);
+});
+
+test('Hawk View flies away from the night spotlight without moving it off the perch', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 680 });
+  await page.route('**/src/main.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const draw = 'renderer.render(scene, view);';
+    const probe = `if (riding) window.__nightFlight = {
+      lightFromPerch: spot.light.position.distanceTo(camera.position),
+      viewFromPerch: view.position.distanceTo(camera.position),
+    }; ${draw}`;
+    await route.fulfill({ response, body: source.replace(draw, probe) });
+  });
+  await page.goto('/?range=2');
+  await expect(page.locator('#range')).toHaveAttribute('data-lighting', 'night');
+  await page.keyboard.press('h');
+  await expect(page.locator('#hawk-overlay')).toBeVisible();
+  const box = (await page.locator('#viewport').boundingBox())!;
+  await page.mouse.click(box.x + box.width * .45, box.y + box.height * .32);
+  await expect.poll(() => page.evaluate(() => {
+    const frame = (window as Window & { __nightFlight?: { lightFromPerch: number; viewFromPerch: number } }).__nightFlight;
+    return Boolean(frame && frame.viewFromPerch > 10 && frame.lightFromPerch < 1e-6);
+  })).toBe(true);
 });
 
 test('Range 02 starts at night and developer tools change lighting and spawn a rainbow bird', async ({ page }) => {
