@@ -41,6 +41,7 @@ test('Hawk View shows the perched overlay and switches to the onboard view in fl
   await page.goto('/');
   const toggle = page.getByRole('button', { name: 'Hawk View' });
   const overlay = page.locator('#hawk-overlay'), markers = page.locator('#markers');
+  await expect(toggle).toContainText('(key H)');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(overlay).toBeHidden();
   await page.keyboard.press('h');

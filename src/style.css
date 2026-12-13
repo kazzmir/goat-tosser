@@ -764,6 +764,10 @@ kbd {
   color: var(--lime);
   border-color: var(--lime);
 }
+.hawk-view-shortcut {
+  opacity: 0.8;
+  white-space: nowrap;
+}
 .hawk-view-light {
   width: 6px;
   height: 6px;
