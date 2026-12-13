@@ -61,6 +61,9 @@
         aria-label="3D mountain. Move to aim, drag or use arrow keys to orbit, and press Space to launch. On touchscreens, tap to aim and tap again to launch."
       ></div>
       <div class="scene-shade" aria-hidden="true"></div>
+      <div id="hawk-overlay" class="hawk-overlay" aria-hidden="true" hidden>
+        <img src="/hawk-view.svg" alt="" />
+      </div>
       <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="intro">
         <div class="eyebrow"><span></span> THE ALPINE ARCADE <b data-range-number>01</b></div>
@@ -161,7 +164,16 @@
           ›
         </button>
       </div>
-      <div class="hawk-hud" id="hawk-hud" role="group" aria-label="Choose a hawk"></div>
+      <div class="hawk-controls">
+        <button type="button" class="hawk-view-toggle" id="hawk-view" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/>
+            <circle cx="12" cy="12" r="2.4"/>
+          </svg>
+          HAWK VIEW <span class="hawk-view-light" aria-hidden="true"></span>
+        </button>
+        <div class="hawk-hud" id="hawk-hud" role="group" aria-label="Choose a hawk"></div>
+      </div>
       <template id="hawk-card">
         <div class="hawk-card">
           <button class="hawk-select" type="button" aria-pressed="false">
@@ -236,6 +248,7 @@
         Hit a rare rainbow bird to unlock two Rainbow Hawk flights. Select it
         from its portrait or press <kbd>3</kbd> once your hawk is perched.
       </p>
+      <p>Toggle Hawk View beside the portraits to see through your hawk’s eyes during a flight.</p>
       <p>Toss all eight goats to unlock the next range, or hit reset to try this one again.</p>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

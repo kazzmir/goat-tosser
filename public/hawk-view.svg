@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 780" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="edge" x1="0" x2="1" y2=".62">
+      <stop stop-color="#201813"/><stop offset=".48" stop-color="#35251c"/><stop offset="1" stop-color="#704628"/>
+    </linearGradient>
+    <linearGradient id="plume" x1=".08" y1=".6" x2=".91" y2=".14">
+      <stop stop-color="#251b18"/><stop offset=".56" stop-color="#60402b"/><stop offset="1" stop-color="#9f7044"/>
+    </linearGradient>
+    <linearGradient id="bill" x1=".6" y1=".2" x2=".43" y2="1">
+      <stop stop-color="#ffe4a1"/><stop offset=".4" stop-color="#d49d4f"/><stop offset="1" stop-color="#382c25"/>
+    </linearGradient>
+    <g id="quilled-feather">
+      <path fill="url(#plume)" d="M-27 0Q17-29 59-22l20-2-7 5q21 1 33 10l-10 2 18 11-14 4 8 6Q65 36 18 22L-27 8Z"/>
+      <path fill="none" stroke="#d3a273" stroke-opacity=".30" stroke-width="1.8" d="M-12 3q52-4 109 1"/>
+      <path fill="none" stroke="#39271d" stroke-opacity=".6" stroke-width="1.7" d="m24 1 14-13m-4 13 21 13m5-16 12-13M69 2l17 12m-4-11 10-10"/>
+    </g>
+    <g id="feather-side">
+      <path fill="url(#edge)" d="M0 0h198q-49 14-96 45l-18 24-7-5-23 31-6-5L0 154ZM0 408q31 14 43 41l-8 12q22 28 24 57l-8 7 16 46-6 8q3 52 39 88l-10 7q35 27 85 46l-5 8q58 13 99 52H0Z"/>
+      <use href="#quilled-feather" transform="translate(30 16) rotate(23) scale(1.18 .69)"/>
+      <use href="#quilled-feather" transform="translate(9 49) rotate(45) scale(.79 .53)"/>
+      <use href="#quilled-feather" transform="translate(-19 84) rotate(49) scale(.68 .42)"/>
+      <use href="#quilled-feather" transform="translate(-14 470) rotate(-46) scale(.90 .58)"/>
+      <use href="#quilled-feather" transform="translate(0 547) rotate(-61) scale(1.04 .66)"/>
+      <use href="#quilled-feather" transform="translate(5 617) rotate(-55) scale(1.13 .69)"/>
+      <use href="#quilled-feather" transform="translate(24 682) rotate(-51) scale(1.2 .82)"/>
+      <use href="#quilled-feather" transform="translate(53 749) rotate(-48) scale(1.36 .82)"/>
+      <use href="#quilled-feather" transform="translate(134 779) rotate(-22) scale(1.16 .72)"/>
+    </g>
+  </defs>
+  <g opacity=".8">
+    <use href="#feather-side"/>
+    <use href="#feather-side" transform="translate(1440 0) scale(-1 1)"/>
+  </g>
+  <g opacity=".27">
+    <path fill="url(#bill)" stroke="#7b552e" stroke-width="2" d="M615 780q34-22 56-46 18-21 38-40 11-12 22 0 20 19 38 40 22 24 56 46Z"/>
+    <path fill="#f4ce87" opacity=".66" d="M676 780q12-43 44-87 32 44 44 87Z"/>
+    <path fill="none" stroke="#ffe4b3" stroke-width="2.6" d="M720 699q-6 25-6 58"/>
+    <path fill="#704b32" d="M673 760q10-14 16-12 3 6-10 14zm94 0q-10-14-16-12-3 6 10 14z"/>
+  </g>
+</svg>

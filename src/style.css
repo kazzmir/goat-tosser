@@ -176,6 +176,22 @@ button:disabled {
       #1728205c 100%
     );
 }
+.hawk-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hawk-overlay img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hawk-overlay[data-hawk="blackwing"] img {
+  filter: grayscale(0.9) brightness(0.78) sepia(0.18) hue-rotate(155deg);
+}
+.hawk-overlay[data-hawk="rainbow"] img {
+  filter: saturate(1.55) hue-rotate(55deg);
+}
 .frame {
   position: absolute;
   inset: 19px;
@@ -720,13 +736,48 @@ kbd {
   font-size: 10px;
   line-height: 1.6;
 }
-.hawk-hud {
+.hawk-controls {
   position: absolute;
   right: 43px;
   bottom: 79px;
-  display: flex;
+  display: grid;
+  justify-items: end;
   gap: 6px;
   pointer-events: none;
+}
+.hawk-view-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #52634c;
+  border-radius: 4px;
+  background: #172119ec;
+  color: #dce7cf;
+  font: 500 9px var(--mono);
+  letter-spacing: 0.05em;
+  pointer-events: auto;
+}
+.hawk-view-toggle:hover,
+.hawk-view-toggle[aria-pressed="true"] {
+  color: var(--lime);
+  border-color: var(--lime);
+}
+.hawk-view-light {
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.hawk-view-toggle[aria-pressed="true"] .hawk-view-light {
+  background: var(--lime);
+  box-shadow: 0 0 7px #d4f85599;
+}
+.hawk-hud {
+  display: flex;
+  gap: 6px;
 }
 .hawk-card {
   width: 132px;
@@ -878,7 +929,7 @@ dialog p {
     left: 29px;
   }
   .orbit,
-  .hawk-hud {
+  .hawk-controls {
     right: 29px;
   }
   .frame {
@@ -969,9 +1020,12 @@ dialog p {
     right: 22px;
     bottom: 25px;
   }
-  .hawk-hud {
+  .hawk-controls {
     right: 22px;
     bottom: 68px;
+    gap: 4px;
+  }
+  .hawk-hud {
     flex-direction: column;
     gap: 4px;
   }

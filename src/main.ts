@@ -8,11 +8,13 @@ import { defaultHawk, hawkProfiles } from './hawks';
 import { createAmbientBirds } from './ambient-birds';
 import { createRainbowBird } from './rainbow-bird';
 import { createRainbowTrail } from './rainbow-trail';
+import { placeHawkCamera } from './hawk-view';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), status = el('status');
 const markers = el('markers'), dialog = el<HTMLDialogElement>('help-dialog');
+const hawkViewButton = el<HTMLButtonElement>('hawk-view'), hawkOverlay = el('hawk-overlay');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
 const fallScore = el('fall-score'), landedScore = el('landed-score'), scoreDistance = el('score-distance'), totalScore = el('total-score');
@@ -52,7 +54,7 @@ function game() {
   try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); }
   catch {
     el('error').hidden = false; reticle.style.display = 'none';
-    [el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
+    [hawkViewButton, el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
   }
@@ -67,6 +69,15 @@ function game() {
   renderer.domElement.setAttribute('aria-hidden', 'true');
   viewport.append(renderer.domElement);
   const camera = new T.PerspectiveCamera(41, 1, .25, 355);
+  const hawkCamera = new T.PerspectiveCamera(65, 1, .10, 355);
+  const hawkBodyLayer = 1;
+  camera.layers.enable(hawkBodyLayer);
+  let hawkView = false;
+  hawkViewButton.addEventListener('click', event => {
+    hawkView = !hawkView;
+    hawkViewButton.setAttribute('aria-pressed', String(hawkView));
+    if (event.detail > 0) viewport.focus({ preventScroll: true });
+  });
   const portrait = new T.Scene(), portraitCamera = new T.PerspectiveCamera(41, 1, .25, 20);
   const cardTemplate = el<HTMLTemplateElement>('hawk-card');
   const hud = el('hawk-hud');
@@ -74,6 +85,7 @@ function game() {
     const bird = profile.appearance === 'rainbow' ? createRainbowBird() : hawk(profile.appearance);
     const idle = createIdleHawk(profile.appearance);
     bird.group.visible = false; idle.group.visible = index === 0;
+    bird.group.traverse(part => part.layers.set(hawkBodyLayer));
     scene.add(bird.group); portrait.add(idle.group);
     const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
     card.classList.toggle('bonus', Boolean(profile.limited));
@@ -254,6 +266,8 @@ function game() {
     camera.updateProjectionMatrix(); renderer.setSize(width, viewHeight, false);
     portraitCamera.aspect = camera.aspect; portraitCamera.fov = camera.fov;
     portraitCamera.updateProjectionMatrix();
+    hawkCamera.aspect = camera.aspect; hawkCamera.fov = narrow ? 72 : 65;
+    hawkCamera.updateProjectionMatrix();
     const portraitDepth = 8.5, halfHeight = portraitDepth * Math.tan(T.MathUtils.degToRad(camera.fov * .5));
     for (const { idle } of roster) {
       idle.group.position.set(halfHeight * camera.aspect * (narrow ? -.04 : .43), -halfHeight * (narrow ? .76 : .8), -portraitDepth);
@@ -350,10 +364,10 @@ function game() {
     return out.set(x, height(x, z), z);
   }
 
-  function visible(point: T.Vector3) {
-    const distance = camera.position.distanceTo(point);
+  function visible(point: T.Vector3, view = camera) {
+    const distance = view.position.distanceTo(point);
     for (let t = 2; t < distance - 2.2; t += 2.25) {
-      probe.copy(camera.position).lerp(point, t / distance);
+      probe.copy(view.position).lerp(point, t / distance);
       if (probe.y < height(probe.x, probe.z) + .10) return false;
     }
     return true;
@@ -561,12 +575,12 @@ function game() {
     }
   }
 
-  function updateFallScore() {
+  function updateFallScore(view: T.PerspectiveCamera) {
     if (phase !== 'fall' || !grabbed) { fallScore.hidden = true; return; }
     const p = grabbed.group.position;
     target.copy(p).y += 1.2 * grabbed.profile.size;
-    if (!visible(target)) { fallScore.hidden = true; return; }
-    target.project(camera);
+    if (!visible(target, view)) { fallScore.hidden = true; return; }
+    target.project(view);
     fallScore.hidden = target.z < -1 || target.z > 1 || Math.abs(target.x) > 1 || Math.abs(target.y) > 1;
     if (fallScore.hidden) return;
     const points = velocity.y < 0 ? pointsForDrop(grabbed.profile, fallApex - p.y) : 0;
@@ -598,10 +612,17 @@ function game() {
     ambient.update(dt, camera.position);
     updateFlight(dt);
     updateReturn(dt);
-    const rainbowFlying = activeHawk.profile.appearance === 'rainbow' && activeHawk.bird.group.visible;
-    rainbowTrail.update(time / 1000, rainbowFlying ? activeHawk.bird.group.position : undefined, camera.position);
+    const flying = activeHawk.bird.group.visible;
+    const riding = hawkView && flying;
+    const view = riding ? hawkCamera : camera;
+    if (riding) placeHawkCamera(hawkCamera, activeHawk.bird.group);
+    hawkOverlay.hidden = !hawkView || flying;
+    if (hawkOverlay.dataset.hawk !== activeHawk.profile.appearance) hawkOverlay.dataset.hawk = activeHawk.profile.appearance;
+    markers.hidden = riding;
+    const rainbowFlying = activeHawk.profile.appearance === 'rainbow' && flying;
+    rainbowTrail.update(time / 1000, rainbowFlying ? activeHawk.bird.group.position : undefined, view.position);
     updateStamina();
-    updateFallScore();
+    updateFallScore(view);
     bits.forEach((bit, i) => {
       bit.p.addScaledVector(bit.v, dt); bit.v.y -= 21 * dt;
       const ground = height(bit.p.x, bit.p.z) + .085;
@@ -612,7 +633,7 @@ function game() {
     if (bits.length) spray.instanceMatrix.needsUpdate = true;
     const { px, py } = selectTarget();
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
-    reticle.style.visibility = drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
+    reticle.style.visibility = riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
     const blocked = Boolean(locked && !tossWithActiveHawk(locked));
     reticle.classList.toggle('locked', Boolean(locked) || rainbowLocked);
     reticle.classList.toggle('rainbow-lock', rainbowLocked);
@@ -622,8 +643,8 @@ function game() {
       : locked ? `G-${pad(locked.index + 1)} · ${locked.profile.weightKg} KG · ${blocked ? 'TOO HEAVY' : locked.profile.name.toUpperCase()}` : '';
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
     renderer.clear();
-    renderer.render(scene, camera);
-    if (!activeHawk.bird.group.visible) {
+    renderer.render(scene, view);
+    if (!flying && !hawkView) {
       activeHawk.idle.update(dt);
       renderer.clearDepth();
       renderer.render(portrait, portraitCamera);

@@ -17,6 +17,7 @@ You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game use
 - **Launch:** Click the range or press **Space**. On touchscreens, tap to aim, then tap near the reticle again to launch.
 - **Orbit:** Drag the range, use the arrow keys, or click the orbit buttons. Up and down change the camera elevation.
 - **Switch hawks:** Click a portrait or press **1** for Redtail or **2** for Blackwing. The active hawk must be perched. Hitting a rare rainbow bird unlocks two Rainbow Hawk flights (**3**).
+- **Hawk View:** Toggle the eye button near the portraits to ride along in first person during flight.
 - **Reset:** Use the circular-arrow button in Range Stats.
 
 ## Verify
