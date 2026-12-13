@@ -33,7 +33,8 @@ test('accepted launches play the recorded hawk cry only when sound is enabled', 
   await expect.poll(() => played(page)).toEqual(['hawk-launch.mp3']);
 });
 
-test('a goat landing plays the recorded splat at impact', async ({ page }) => {
+test('goat landings play different recorded splats at impact', async ({ page }) => {
+  test.setTimeout(65_000);
   await installGoatAimProbe(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Enable sound' }).click();
@@ -44,5 +45,13 @@ test('a goat landing plays the recorded splat at impact', async ({ page }) => {
   await expect(page.locator('#status')).toHaveText('GOAT AIRBORNE');
   expect(await played(page)).toEqual(['hawk-launch.mp3']);
   await expect(page.locator('#tosses')).toHaveText('01');
-  await expect.poll(() => played(page)).toEqual(['hawk-launch.mp3', 'goat-splat.mp3']);
+  const splats = async () => (await played(page))?.filter(file => /^goat-splat-[1-6]\.mp3$/.test(file));
+  await expect.poll(splats).toHaveLength(1);
+  await expect(page.locator('#status')).toHaveText('HAWK READY');
+  await aimAtGoat(page, 5);
+  await expect(page.locator('#target-label')).toContainText('G-05');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#tosses')).toHaveText('02');
+  await expect.poll(splats).toHaveLength(2);
+  expect(new Set(await splats()).size).toBe(2);
 });

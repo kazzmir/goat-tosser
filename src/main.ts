@@ -32,12 +32,19 @@ function recording(file: string, volume: number) {
   return clip;
 }
 const hawkCry = recording('hawk-launch.mp3', .58);
-const goatSplat = recording('goat-splat.mp3', .68);
+const goatSplats = Array.from({ length: 6 }, (_, i) => recording(`goat-splat-${i + 1}.mp3`, .68));
+let lastSplat: HTMLAudioElement | undefined;
+
+function nextSplat() {
+  const choices = goatSplats.filter(clip => clip !== lastSplat);
+  lastSplat = choices[Math.floor(Math.random() * choices.length)];
+  return lastSplat;
+}
 
 function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
   if (muted) return;
   if (kind === 'launch' || kind === 'land') {
-    const clip = kind === 'launch' ? hawkCry : goatSplat;
+    const clip = kind === 'launch' ? hawkCry : nextSplat();
     clip.currentTime = 0;
     void clip.play().catch(() => {});
     return;
@@ -57,7 +64,7 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
 sound.addEventListener('click', () => {
   muted = !muted;
   if (!muted) { audio ??= new AudioContext(); void audio.resume().catch(() => {}); }
-  else { hawkCry.pause(); goatSplat.pause(); }
+  else { hawkCry.pause(); goatSplats.forEach(clip => clip.pause()); }
   sound.setAttribute('aria-pressed', String(!muted));
   sound.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound');
   sound.querySelector('span')!.textContent = muted ? 'SOUND OFF' : 'SOUND ON';
