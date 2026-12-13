@@ -14,6 +14,7 @@ import { createWindAmbience } from './wind-ambience';
 import { clockLabel, rangeRules } from './range-rules';
 import { createGoatWalk } from './goat-walk';
 import { createSnowfall } from './snowfall';
+import { createSantaFlyby, santaBonus } from './santa-flyby';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -159,6 +160,7 @@ function game() {
   const scene = new T.Scene(), elevationRange = landscape(scene, rangeNumber);
   const spot = createAimSpotlight(scene);
   const snowfall = createSnowfall(scene);
+  const santa = createSantaFlyby(scene, elevationRange, height);
   const terrainRelief = elevationRange.summit - elevationRange.floor;
   const ambient = createAmbientBirds(scene, elevationRange, height);
   const rainbowTrail = createRainbowTrail(scene);
@@ -246,6 +248,7 @@ function game() {
     range.dataset.weather = snowy ? 'snow' : 'clear';
     elevationRange.setSnow(snowy);
     snowfall.flakes.visible = snowy;
+    if (!snowy) santa.reset();
     snowButton.setAttribute('aria-pressed', String(snowy));
   }
   setNight(rangeNumber % 4 === 2);
@@ -278,7 +281,7 @@ function game() {
   let width = 1, viewHeight = 1, azimuth = .22, elevation = .245, wantedAzimuth = azimuth, wantedElevation = elevation;
   let hovered = false, usePointerAim = false, current = 0, shots = 0, tosses = 0, totalPoints = 0, toastUntil = 0;
   let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'return' = 'ready';
-  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, rainbowLocked = false, returning = false;
+  let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, rainbowLocked = false, santaLocked = false, returning = false;
   let flightToss: ReturnType<typeof tossFor>;
   let tossView: { mount: T.Object3D; point: T.Vector3; subjectHeight: number; until?: number } | undefined;
   const launchOffset = 18, maxFlightDistance = defaultHawk.flightSpeed * 2.8;
@@ -491,7 +494,7 @@ function game() {
       h.bird.group.visible = false;
     }
     if (activeHawk.profile.limited) activateHawk(lastPermanentHawk);
-    ambient.collectRainbow(); rainbowTrail.clear(); lastBleat?.pause();
+    ambient.collectRainbow(); santa.reset(); rainbowTrail.clear(); lastBleat?.pause();
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
@@ -598,7 +601,7 @@ function game() {
   function selectTarget() {
     const ax = usePointerAim ? aim.x : .5, ay = usePointerAim ? aim.y : .52;
     const px = ax * width, py = ay * viewHeight;
-    let best = 34; locked = undefined; rainbowLocked = false;
+    let best = 34; locked = undefined; rainbowLocked = false; santaLocked = false;
     for (const g of goats) {
       if (!g.alive || g === grabbed) continue;
       v.copy(g.group.position).y += 1.27 * g.profile.size;
@@ -615,7 +618,15 @@ function game() {
       if (target.z >= -1 && target.z <= 1 && Math.abs(target.x) < .97 && Math.abs(target.y) < .94) {
         const x = (.5 + target.x * .5) * width, y = (.5 - target.y * .5) * viewHeight;
         rainbowLocked = Math.hypot(x - px, y - py) < best;
-        if (rainbowLocked) locked = undefined;
+        if (rainbowLocked) { best = Math.hypot(x - px, y - py); locked = undefined; }
+      }
+    }
+    if (santa.aimPoint(0, v) && visible(v)) {
+      target.copy(v).project(camera);
+      if (target.z >= -1 && target.z <= 1 && Math.abs(target.x) < .97 && Math.abs(target.y) < .94) {
+        const x = (.5 + target.x * .5) * width, y = (.5 - target.y * .5) * viewHeight;
+        santaLocked = Math.hypot(x - px, y - py) < best;
+        if (santaLocked) { locked = undefined; rainbowLocked = false; }
       }
     }
     return { ax, ay, px, py };
@@ -633,7 +644,9 @@ function game() {
     camera.getWorldDirection(forward); right.crossVectors(forward, worldUp).normalize(); up.crossVectors(right, forward).normalize();
     origin.copy(ray.ray.origin).addScaledVector(ray.ray.direction, launchOffset).addScaledVector(up, -3).addScaledVector(right, 2.8);
     const rare = ambient.rainbow;
-    if (rainbowLocked && rare) {
+    if (santaLocked && santa.aimPoint(0, aimPoint)) {
+      for (let i = 0; i < 3; i++) santa.aimPoint(aimPoint.distanceTo(origin) / profile.flightSpeed, aimPoint);
+    } else if (rainbowLocked && rare) {
       let travel = rare.group.position.distanceTo(origin) / profile.flightSpeed;
       for (let i = 0; i < 3; i++) {
         aimPoint.lerpVectors(rare.path.start, rare.path.end, Math.min(1, (rare.time + travel) / rare.path.duration));
@@ -654,6 +667,11 @@ function game() {
     bird.group.visible = true;
     shots++; shotsLabel.textContent = pad(shots);
     cue('launch'); setPhase('flight', 'HAWK IN FLIGHT');
+  }
+
+  function addPoints(points: number) {
+    totalPoints += points;
+    totalScore.textContent = totalPoints.toLocaleString('en-US');
   }
 
   function readyHawk() {
@@ -714,6 +732,12 @@ function game() {
       segment.set(previous, pos);
       streak.scale.y = Math.min(5.8, elapsed * profile.flightSpeed);
       streak.position.copy(pos).addScaledVector(direction, -streak.scale.y * .66); streak.quaternion.setFromUnitVectors(worldUp, direction);
+      if (santa.aimPoint(0, target) && segment.closestPointToPoint(target, true, v).distanceToSquared(target) < 1.65 ** 2 && santa.claim()) {
+        pos.copy(v);
+        addPoints(santaBonus);
+        recallHawk(`SANTA BONUS · +${santaBonus.toLocaleString('en-US')} PTS`, 'bonus');
+        return;
+      }
       const rare = ambient.rainbow;
       if (rare && segment.closestPointToPoint(rare.group.position, true, v).distanceToSquared(rare.group.position) < 3.6 ** 2) {
         pos.copy(v);
@@ -775,8 +799,7 @@ function game() {
         const points = pointsForDrop(grabbed.profile, fallApex - ground);
         // Judge a high toss against that goat class's ideal summit-to-floor drop.
         const theoreticalMaximum = pointsForDrop(grabbed.profile, terrainRelief + flightToss.apexGain);
-        totalPoints += points;
-        totalScore.textContent = totalPoints.toLocaleString('en-US');
+        addPoints(points);
         landedScore.textContent = String(points);
         scoreDistance.textContent = `${(points / grabbed.profile.pointsPerMeter).toFixed(1)} M FALL`;
         p.y = ground; spawnBurst(p);
@@ -833,6 +856,7 @@ function game() {
     }
     if (!rangeFinished) {
       ambient.update(dt, camera.position, rules.upgrades);
+      santa.update(dt, snowfall.flakes.visible, camera.position);
       updateFlight(dt);
     }
     updateReturn(dt);
@@ -867,10 +891,11 @@ function game() {
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
     reticle.style.visibility = rangeFinished || riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
     const blocked = Boolean(locked && !tossWithActiveHawk(locked));
-    reticle.classList.toggle('locked', Boolean(locked) || rainbowLocked);
+    reticle.classList.toggle('locked', Boolean(locked) || rainbowLocked || santaLocked);
     reticle.classList.toggle('rainbow-lock', rainbowLocked);
     reticle.classList.toggle('blocked', blocked);
     targetLabel.textContent = phase !== 'ready' ? ''
+      : santaLocked ? 'SANTA · +1,000 PTS'
       : rainbowLocked ? 'RAINBOW BIRD · IN RANGE'
       : locked ? `G-${pad(locked.index + 1)} · ${locked.profile.weightKg} KG · ${blocked ? 'TOO HEAVY' : locked.profile.name.toUpperCase()}` : '';
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
