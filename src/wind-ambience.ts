@@ -16,7 +16,7 @@ export function createWindAmbience(url: string) {
       source.buffer = buffer;
       source.loop = true;
       volume.gain.value = 0;
-      volume.gain.setTargetAtTime(.27, context.currentTime, .09);
+      volume.gain.setTargetAtTime(.243, context.currentTime, .09);
       source.connect(volume).connect(context.destination);
       source.onended = () => { source.disconnect(); volume.disconnect(); };
       playing = { source, volume };
