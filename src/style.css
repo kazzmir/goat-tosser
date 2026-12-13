@@ -144,6 +144,15 @@ button:disabled {
 .sky {
   background: url("/alpine.svg") center 47% / cover no-repeat;
 }
+.range[data-lighting="night"] {
+  background: #101a2a;
+}
+.range[data-lighting="night"] .sky {
+  background-image: url("/alpine-night.svg");
+}
+.range[data-lighting="night"] .scene-shade {
+  background: linear-gradient(0deg, #070d184d, transparent 24%);
+}
 .viewport {
   touch-action: none;
   cursor: none;
@@ -617,6 +626,53 @@ h2 {
   margin-top: 8px;
   font-size: 9px;
 }
+.developer-tools {
+  position: absolute;
+  z-index: 2;
+  left: 43px;
+  bottom: 81px;
+  padding: 8px;
+  border: 1px solid #b394637f;
+  border-radius: 5px;
+  background: #151f18f5;
+  box-shadow: 0 8px 24px #0b130b80;
+}
+.developer-tools .eyebrow {
+  padding-bottom: 7px;
+  color: #f0d6a5;
+  font-size: 9px;
+}
+.developer-tools .eyebrow span {
+  background: #f0c783;
+  box-shadow: none;
+}
+.developer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.developer-options button,
+.developer-toggle {
+  min-height: 29px;
+  padding: 4px 7px;
+  border: 1px solid #546146;
+  border-radius: 4px;
+  background: #1c291e;
+  color: #e3e8d4;
+  font: 500 9px var(--mono);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+.developer-toggle {
+  margin-top: 13px;
+}
+.developer-options button:hover,
+.developer-options button[aria-pressed="true"],
+.developer-toggle:hover,
+.developer-toggle[aria-pressed="true"] {
+  color: #f3d093;
+  border-color: #dcb77b;
+}
 .orbit {
   right: 43px;
   display: flex;
@@ -879,7 +935,8 @@ dialog p {
     top: 31px;
     width: 199px;
   }
-  .telemetry {
+  .telemetry,
+  .developer-tools {
     left: 29px;
   }
   .orbit,
@@ -966,6 +1023,11 @@ dialog p {
   }
   .telemetry small {
     font-size: 8px;
+  }
+  .developer-tools {
+    left: 22px;
+    bottom: 64px;
+    max-width: calc(100% - 160px);
   }
   .orbit {
     right: 22px;

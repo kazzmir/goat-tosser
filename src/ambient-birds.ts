@@ -88,6 +88,18 @@ export function createAmbientBirds(scene: T.Scene, elevation: MountainElevation,
     return true;
   }
 
+  function spawnRainbow(viewpoint: T.Vector3, progress = .13) {
+    if (rainbow) return false;
+    const path = createBirdPath(elevation, height, random, viewpoint);
+    const rig = createRainbowBird();
+    rig.group.name = 'rainbow-bird';
+    rig.group.position.lerpVectors(path.start, path.end, progress);
+    rig.group.lookAt(path.end);
+    scene.add(rig.group);
+    rainbow = { ...rig, path, time: path.duration * progress };
+    return true;
+  }
+
   function update(dt: number, viewpoint: T.Vector3) {
     for (let i = birds.length - 1; i >= 0; i--) {
       const bird = birds[i];
@@ -119,19 +131,10 @@ export function createAmbientBirds(scene: T.Scene, elevation: MountainElevation,
       }
     } else {
       untilRainbow -= dt;
-      if (untilRainbow <= 0) {
-        const path = createBirdPath(elevation, height, random, viewpoint);
-        const rig = createRainbowBird();
-        rig.group.name = 'rainbow-bird';
-        rig.group.position.lerpVectors(path.start, path.end, .13);
-        rig.group.lookAt(path.end);
-        scene.add(rig.group);
-        rainbow = { ...rig, path, time: path.duration * .13 };
-        return true;
-      }
+      if (untilRainbow <= 0) return spawnRainbow(viewpoint);
     }
     return false;
   }
 
-  return { update, get rainbow() { return rainbow; }, collectRainbow };
+  return { update, get rainbow() { return rainbow; }, collectRainbow, spawnRainbow };
 }

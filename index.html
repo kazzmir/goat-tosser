@@ -129,6 +129,14 @@
         <div><span></span> LIVE RANGE FEED</div>
         <small id="bearing">013°</small>
       </div>
+      <section class="developer-tools" id="developer-tools" aria-label="Developer tools" hidden>
+        <div class="eyebrow"><span></span> DEVELOPER MODE</div>
+        <div class="developer-options">
+          <button type="button" id="set-daylight" aria-pressed="false">Daylight</button>
+          <button type="button" id="set-night" aria-pressed="false">Night</button>
+          <button type="button" id="add-rainbow">Add Rainbow Bird</button>
+        </div>
+      </section>
       <div class="orbit" aria-label="Camera orbit controls">
         <button
           class="icon-button"
@@ -247,7 +255,8 @@
         from its portrait or press <kbd>3</kbd> once your hawk is perched.
       </p>
       <p>Press <kbd>H</kbd> or click Hawk View beside the portraits to see through your hawk’s eyes during flight.</p>
-      <p>Toss all eight goats to unlock the next range, or hit reset to try this one again.</p>
+      <p>Toss all eight goats to unlock the next range, or hit reset to try this one again. In night ranges, aim the spotlight with your reticle.</p>
+      <button type="button" class="developer-toggle" id="developer-mode" aria-controls="developer-tools" aria-pressed="false">Developer mode</button>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -192,7 +192,9 @@ function scatter(scene: T.Group, rangeNumber: number) {
 
 export function landscape(scene: T.Scene, rangeNumber = 1) {
   peaks = peaksForRange(rangeNumber);
-  scene.fog = new T.FogExp2(rangeNumber % 2 ? '#a3aa8e' : '#a0aeb1', .0025);
+  const dayFog = rangeNumber % 2 ? '#a3aa8e' : '#a0aeb1';
+  const fog = new T.FogExp2(dayFog, .0025);
+  scene.fog = fog;
   const hemi = new T.HemisphereLight('#e6f2e5', '#535849', 2.05);
   const sun = new T.DirectionalLight('#ffe2aa', 2.5);
   sun.position.set(-47, 67, 34);
@@ -206,7 +208,17 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
   scene.add(hemi, sun, rim, terrain);
   surface.geometry.computeBoundingBox();
   const bounds = surface.geometry.boundingBox!;
-  return { floor: bounds.min.y * terrainHeightScale, summit: bounds.max.y * terrainHeightScale };
+  function setNight(night: boolean) {
+    hemi.intensity = night ? .12 : 2.05;
+    hemi.color.set(night ? '#729dca' : '#e6f2e5');
+    hemi.groundColor.set(night ? '#333c54' : '#535849');
+    sun.intensity = night ? .06 : 2.5;
+    sun.color.set(night ? '#99b9ff' : '#ffe2aa');
+    rim.intensity = night ? .15 : .65;
+    rim.color.set(night ? '#829dc9' : '#b8d7cf');
+    fog.color.set(night ? '#1a2839' : dayFog);
+  }
+  return { floor: bounds.min.y * terrainHeightScale, summit: bounds.max.y * terrainHeightScale, setNight };
 }
 
 const white = flat('#f3e6ce');

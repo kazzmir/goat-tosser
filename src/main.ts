@@ -9,6 +9,7 @@ import { createAmbientBirds } from './ambient-birds';
 import { createRainbowBird } from './rainbow-bird';
 import { createRainbowTrail } from './rainbow-trail';
 import { aimHawkCamera, placeHawkCamera } from './hawk-view';
+import { createAimSpotlight } from './night-light';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -54,11 +55,12 @@ function game() {
   try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true }); }
   catch {
     el('error').hidden = false; reticle.style.display = 'none';
-    [hawkViewButton, el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right')].forEach(b => b.disabled = true);
+    [hawkViewButton, el<HTMLButtonElement>('reset'), el<HTMLButtonElement>('orbit-left'), el<HTMLButtonElement>('orbit-right'), el<HTMLButtonElement>('developer-mode')].forEach(b => b.disabled = true);
     status.querySelector('b')!.textContent = 'RANGE OFFLINE';
     return;
   }
   const scene = new T.Scene(), elevationRange = landscape(scene, rangeNumber);
+  const spot = createAimSpotlight(scene);
   const terrainRelief = elevationRange.summit - elevationRange.floor;
   const ambient = createAmbientBirds(scene, elevationRange, height);
   const rainbowTrail = createRainbowTrail(scene);
@@ -121,7 +123,40 @@ function game() {
   const portraitRim = new T.DirectionalLight('#ccdfe0', 1.25);
   portraitKey.position.set(-5, 8, 4);
   portraitRim.position.set(4, 3, -12);
-  portrait.add(new T.HemisphereLight('#f1e6d5', '#756b57', 1.65), portraitKey, portraitRim);
+  const portraitFill = new T.HemisphereLight('#f1e6d5', '#756b57', 1.65);
+  portrait.add(portraitFill, portraitKey, portraitRim);
+
+  const developerModeButton = el<HTMLButtonElement>('developer-mode'), developerTools = el('developer-tools');
+  const daylightButton = el<HTMLButtonElement>('set-daylight'), nightButton = el<HTMLButtonElement>('set-night');
+  let developerMode = false, nightMode = false;
+  function setNight(night: boolean) {
+    nightMode = night;
+    range.dataset.lighting = night ? 'night' : 'daylight';
+    elevationRange.setNight(night);
+    spot.light.visible = night;
+    portraitFill.intensity = night ? .44 : 1.65;
+    portraitKey.intensity = night ? .9 : 2.55;
+    portraitRim.intensity = night ? .63 : 1.25;
+    daylightButton.setAttribute('aria-pressed', String(!night));
+    nightButton.setAttribute('aria-pressed', String(night));
+  }
+  setNight(rangeNumber % 4 === 2);
+  developerModeButton.addEventListener('click', () => {
+    developerMode = !developerMode;
+    developerModeButton.setAttribute('aria-pressed', String(developerMode));
+    developerTools.hidden = !developerMode;
+    if (developerMode) {
+      dialog.close();
+      (nightMode ? nightButton : daylightButton).focus({ preventScroll: true });
+    }
+  });
+  daylightButton.addEventListener('click', () => { if (developerMode) setNight(false); });
+  nightButton.addEventListener('click', () => { if (developerMode) setNight(true); });
+  el('add-rainbow').addEventListener('click', () => {
+    if (!developerMode) return;
+    ambient.collectRainbow();
+    ambient.spawnRainbow(camera.position, .4);
+  });
   const rng = random(84), fxRng = random(702);
   const ray = new T.Raycaster(), aim = new T.Vector2(.5, .52);
   let touchAim: { x: number; y: number } | undefined;
@@ -654,7 +689,8 @@ function game() {
       dummy.scale.set(bit.size * bit.long, bit.size, bit.size * .78); dummy.updateMatrix(); spray.setMatrixAt(i, dummy.matrix);
     });
     if (bits.length) spray.instanceMatrix.needsUpdate = true;
-    const { px, py } = selectTarget();
+    const { ax, ay, px, py } = selectTarget();
+    spot.point(view, riding ? 0 : ax * 2 - 1, riding ? 0 : 1 - ay * 2);
     reticle.style.left = `${px}px`; reticle.style.top = `${py}px`;
     reticle.style.visibility = riding || drag?.moved || (usePointerAim && !hovered && (aim.x < .025 || aim.x > .975 || aim.y < .025 || aim.y > .975)) ? 'hidden' : 'visible';
     const blocked = Boolean(locked && !tossWithActiveHawk(locked));

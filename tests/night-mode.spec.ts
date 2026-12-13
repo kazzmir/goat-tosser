@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test';
+import { HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { createAimSpotlight } from '../src/night-light';
+import { landscape } from '../src/world';
+
+test('night greatly dims the ambient light and the spotlight points at the reticle', () => {
+  const scene = new Scene(), range = landscape(scene, 2);
+  const ambient = scene.children.find(child => child instanceof HemisphereLight)!;
+  const daylight = ambient.intensity;
+  range.setNight(true);
+  expect(ambient.intensity).toBeLessThan(daylight * .1);
+  range.setNight(false);
+  expect(ambient.intensity).toBe(daylight);
+
+  const camera = new PerspectiveCamera(42, 1.6, .25, 355);
+  camera.position.set(9, 75, 180);
+  camera.lookAt(0, 25, 0);
+  camera.updateMatrixWorld();
+  const spot = createAimSpotlight(scene);
+  expect(spot.light.visible).toBe(false);
+  spot.light.visible = true;
+  for (const [x, y] of [[-.25, .4], [.58, -.34]]) {
+    spot.point(camera, x, y);
+    const projected = spot.light.target.position.clone().project(camera);
+    expect(spot.light.position.distanceTo(new Vector3(9, 75, 180))).toBeLessThan(1e-9);
+    expect(projected.x).toBeCloseTo(x, 8);
+    expect(projected.y).toBeCloseTo(y, 8);
+  }
+});
+
+test('Range 02 starts at night and developer tools change lighting and spawn a rainbow bird', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 680 });
+  await page.route('**/src/ambient-birds.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const probe = 'let rainbow; window.__developerRainbow = () => rainbow?.group.name;';
+    await route.fulfill({ response, body: source.replace('let rainbow;', probe) });
+  });
+  await page.goto('/?range=2');
+  const range = page.locator('#range'), tools = page.locator('#developer-tools');
+  await expect(range).toHaveAttribute('data-lighting', 'night');
+  await expect(page.locator('.sky')).toHaveCSS('background-image', /alpine-night\.svg/);
+  await expect(tools).toBeHidden();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('button', { name: 'Developer mode' }).click();
+  await expect(tools).toBeVisible();
+  await page.getByRole('button', { name: 'Daylight' }).click();
+  await expect(range).toHaveAttribute('data-lighting', 'daylight');
+  await page.getByRole('button', { name: 'Night', exact: true }).click();
+  await expect(range).toHaveAttribute('data-lighting', 'night');
+  await page.getByRole('button', { name: 'Add Rainbow Bird' }).click();
+  const rainbow = await page.evaluate(() => (window as Window & { __developerRainbow?: () => string }).__developerRainbow?.());
+  expect(rainbow).toBe('rainbow-bird');
+  await expect(page.locator('#toast')).toBeEmpty();
+});
