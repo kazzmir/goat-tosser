@@ -4,6 +4,11 @@ export function createAimSpotlight(scene: Scene) {
   const light = new SpotLight('#fff0cb', 8.5, 410, .087, .66, 0);
   light.name = 'reticle-spotlight';
   light.visible = false;
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.camera.near = 5;
+  light.shadow.bias = -.00015;
+  light.shadow.normalBias = .055;
   scene.add(light, light.target);
   const ray = new Raycaster(), cursor = new Vector2();
 

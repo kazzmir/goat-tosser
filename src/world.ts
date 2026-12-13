@@ -137,6 +137,7 @@ function mountain(rangeNumber: number) {
   geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, alphaTest: .02 }));
   mesh.name = 'mountain-surface';
+  mesh.receiveShadow = true;
   // Fill opaque terrain depth first, then blend only its soft outer edge.
   const depth = new T.Mesh(geo, mesh.material.clone());
   depth.material.transparent = false;
@@ -217,7 +218,15 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
   scene.fog = fog;
   const hemi = new T.HemisphereLight('#e6f2e5', '#535849', 2.05);
   const sun = new T.DirectionalLight('#ffe2aa', 2.5);
-  sun.position.set(-47, 67, 34);
+  sun.name = 'sunlight';
+  const sunOffset = new T.Vector3(-47, 67, 34).normalize().multiplyScalar(110);
+  sun.position.copy(sunOffset);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 235 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -.0001;
+  sun.shadow.normalBias = .035;
   const rim = new T.DirectionalLight('#b8d7cf', .65);
   rim.position.set(40, 28, -46);
   const terrain = new T.Group();
@@ -225,7 +234,7 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
   const ground = mountain(rangeNumber), surface = ground.mesh;
   terrain.add(surface);
   const frostTrees = scatter(terrain, rangeNumber);
-  scene.add(hemi, sun, rim, terrain);
+  scene.add(hemi, sun, sun.target, rim, terrain);
   surface.geometry.computeBoundingBox();
   const bounds = surface.geometry.boundingBox!;
   const vertices = surface.geometry.getAttribute('position');
@@ -248,11 +257,18 @@ export function landscape(scene: T.Scene, rangeNumber = 1) {
     fog.color.set(night ? '#1a2839' : snowy ? '#aabac8' : dayFog);
     fog.density = snowy ? .0037 : .0025;
   }
-  function setNight(enabled: boolean) { night = enabled; refreshLighting(); }
+  function setNight(enabled: boolean) {
+    night = enabled; sun.castShadow = !enabled; refreshLighting();
+  }
+  function focusSunShadow(point: T.Vector3) {
+    // Translate the light and its target together, keeping the sun's direction fixed.
+    sun.position.copy(point).add(sunOffset);
+    sun.target.position.copy(point);
+  }
   function setSnow(enabled: boolean) {
     snowy = enabled; ground.setSnow(enabled); frostTrees(enabled); refreshLighting();
   }
-  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight, setSnow };
+  return { floor: bounds.min.y * terrainHeightScale, summit: summitPoint.y, summitPoint, setNight, setSnow, focusSunShadow };
 }
 
 const white = flat('#f3e6ce');

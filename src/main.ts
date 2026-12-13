@@ -172,6 +172,9 @@ function game() {
   const scoreReveal = createScoreReveal(el('score-reveal'));
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   renderer.autoClear = false;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   viewport.append(renderer.domElement);
@@ -243,6 +246,7 @@ function game() {
     range.dataset.lighting = night ? 'night' : 'daylight';
     elevationRange.setNight(night);
     spot.light.visible = night;
+    renderer.shadowMap.needsUpdate = true;
     portraitFill.intensity = night ? .44 : 1.65;
     portraitKey.intensity = night ? .9 : 2.55;
     portraitRim.intensity = night ? .63 : 1.25;
@@ -326,6 +330,10 @@ function game() {
     }, height, random(Math.imul(rangeNumber, 5939) + index * 269));
     return { ...model, profile, tossesByHawk, walk, index, shade, offset, alive: true };
   });
+  function setGoatShadow(goat: Goat, casts: boolean) {
+    goat.group.traverse(part => { if (part instanceof T.Mesh) part.castShadow = casts; });
+    renderer.shadowMap.needsUpdate = true;
+  }
   const tossGoal = goats.filter(g => g.tossesByHawk.some(Boolean)).length;
   const tossWithActiveHawk = (g: Goat) => g.tossesByHawk[activeHawk.index];
   el('toss-goal').textContent = ` / ${pad(tossGoal)}`;
@@ -420,6 +428,7 @@ function game() {
         p.y = height(p.x, p.z);
         grabbed.group.rotation.x = grabbed.group.rotation.z = 0;
         grabbed.shade.visible = true;
+        setGoatShadow(grabbed, false);
         grabbed = undefined;
       }
       streak.visible = false; rainbowTrail.clear();
@@ -513,7 +522,10 @@ function game() {
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
-    goats.forEach(g => { g.alive = true; g.group.visible = true; g.walk(0, g.group.position); g.group.rotation.set(0, 0, 0); });
+    goats.forEach(g => {
+      g.alive = true; g.group.visible = true; g.walk(0, g.group.position); g.group.rotation.set(0, 0, 0);
+      setGoatShadow(g, false);
+    });
     tossesLabel.textContent = shotsLabel.textContent = '00'; totalScore.textContent = '0';
     landedScore.textContent = '—'; scoreDistance.textContent = 'NO TOSSES YET'; fallScore.hidden = true;
     scoreReveal.hide(); rangeClear.hidden = true;
@@ -812,6 +824,7 @@ function game() {
         v.set(pos.x, 0, pos.z).normalize();
         velocity.copy(v).multiplyScalar(throwSpeed); velocity.y = tossSpeed;
         fallApex = grabbed.group.position.y + tossRise;
+        setGoatShadow(grabbed, true);
         setPhase('fall', 'GOAT AIRBORNE');
         recallHawk();
       }
@@ -834,6 +847,7 @@ function game() {
         landedScore.textContent = String(points);
         scoreDistance.textContent = `${(points / grabbed.profile.pointsPerMeter).toFixed(1)} M FALL`;
         p.y = ground; bits.length = 0; spawnBurst(p);
+        setGoatShadow(grabbed, false);
         grabbed.alive = false; model.visible = false; grabbed = undefined; flightToss = undefined;
         tosses++; tossesLabel.textContent = pad(tosses); cue('land');
         if (tosses === tossGoal) finishRange(false);
@@ -935,6 +949,10 @@ function game() {
     if (toastUntil && current >= toastUntil) { toast.classList.remove('show'); toastUntil = 0; }
     snowfall.update(dt, time / 1000, view.position, viewHeight * renderer.getPixelRatio(), nightMode);
     updateSantaAudio(view);
+    if (phase === 'fall' && grabbed) {
+      if (!nightMode) elevationRange.focusSunShadow(grabbed.group.position);
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.clear();
     renderer.render(scene, view);
     if (!flying && !hawkView) {
