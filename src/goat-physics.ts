@@ -15,7 +15,7 @@ export const goatClasses = {
   light: { name: 'Light', weightKg: 22, size: .72, pointsPerMeter: 5, coat: '#d2b387', highlight: '#e6c293', tag: '#ffde9d' },
   standard: { name: 'Standard', weightKg: 50, size: 1, pointsPerMeter: 10, coat: '#f3e6ce', highlight: '#fff5e0', tag: '#e1fc8d' },
   heavy: { name: 'Heavy', weightKg: 86, size: 1.36, pointsPerMeter: 28, coat: '#a85738', highlight: '#c17953', tag: '#ff9c72' },
-  giant: { name: 'Giant', weightKg: 158, size: 2.12, pointsPerMeter: 42, coat: '#454852', highlight: '#777583', tag: '#d7c1fc' },
+  giant: { name: 'Giant', weightKg: 158, size: 1.802, pointsPerMeter: 42, coat: '#454852', highlight: '#777583', tag: '#d7c1fc' },
 } satisfies Record<string, GoatProfile>;
 
 export const goatGravity = 25;
