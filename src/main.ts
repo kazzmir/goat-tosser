@@ -222,7 +222,7 @@ function game() {
       selectHawk(index);
       if (event.detail > 0) viewport.focus({ preventScroll: true });
     });
-    image.src = profile.portrait;
+    image.src = `${import.meta.env.BASE_URL}${profile.portrait}`;
     card.querySelector('.hawk-key')!.textContent = key;
     card.querySelector('.hawk-name')!.textContent = profile.name.toUpperCase();
     const stamina = new HawkStamina(profile.staminaBars, profile.rechargeMsPerBar);

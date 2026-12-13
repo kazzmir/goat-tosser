@@ -21,6 +21,10 @@ You’ll need Node.js 20.19+ or 22.12+, and a browser with WebGL 2. The game use
 - **Reset:** Use the circular-arrow button in Range Stats to restart the current range. **New Game** in the header returns to Range 01.
 - **Night and snow:** The reticle aims a spotlight in the dark. Range 04 introduces snow and shifting winds. Daylight, night, and snow each cycle through three illustrated backdrops as you advance. Hit Santa during a snowy flyby for 1,000 bonus points, or Superman in clear daylight for 1,500. Enable Developer mode from the help dialog to switch lighting, toggle snow, cycle backgrounds, or spawn a rainbow bird.
 
+## Deploy to GitHub Pages
+
+In the GitHub repository, set **Settings → Pages → Source** to **GitHub Actions**. The [Pages workflow](.github/workflows/pages.yml) builds and deploys `dist/` on pushes to `main` or `master`. You can also run it manually from the **Actions** tab. The build uses the Pages base path so assets work on both repository sites and root domains.
+
 ## Verify
 
 ```sh
