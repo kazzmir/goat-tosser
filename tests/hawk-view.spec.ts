@@ -61,8 +61,15 @@ test('Hawk View shows the perched overlay and switches to the onboard view in fl
   await expect(overlay).toBeHidden();
 });
 
-test('Hawk View keeps the falling goat on screen through impact', async ({ page }) => {
+test('Hawk View frames the goat from pickup through impact', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 660 });
+  await page.route('**/src/main.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const focus = 'aimHawkCamera(hawkCamera, camera.aspect < 1 ? 72 : 65, watchedToss?.point, watchedToss?.subjectHeight);';
+    const probe = `${focus} if (phase === 'lift' && watchedToss) window.__pickupFocus = watchedToss.point.clone().project(hawkCamera).toArray();`;
+    await route.fulfill({ response, body: source.replace(focus, probe) });
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Hawk View' }).click();
   const target = page.locator('.marker[data-goat="2"]');
@@ -71,6 +78,10 @@ test('Hawk View keeps the falling goat on screen through impact', async ({ page 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
   await expect(page.locator('#target-label')).toContainText('G-02');
   await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => {
+    const position = (window as Window & { __pickupFocus?: number[] }).__pickupFocus;
+    return position && Math.abs(position[0]) < .1 && Math.abs(position[1]) < .1 && Math.abs(position[2]) < 1;
+  })).toBe(true);
   await expect(page.locator('#status')).toHaveText('GOAT AIRBORNE');
   const points = page.locator('#fall-score'), overlay = page.locator('#hawk-overlay');
   await expect(points).toBeVisible();

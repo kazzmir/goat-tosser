@@ -153,6 +153,10 @@ function game() {
     marker: HTMLDivElement; shade: T.Mesh; profile: GoatProfile; tossesByHawk: ReturnType<typeof tossFor>[];
   };
   const carryHeight = (g: Goat) => 2.1 * g.profile.size;
+  const tossFocusPoint = (g: Goat, point = new T.Vector3()) => {
+    point.copy(g.group.position).y += 1.15 * g.profile.size;
+    return point;
+  };
   const goats: Goat[] = starts.map(([angle, radius, kind], index) => {
     const profile = goatClasses[kind], tossesByHawk = roster.map(h => tossFor(h.profile, profile));
     const model = goat(profile), shade = shadow(), marker = document.createElement('div');
@@ -523,6 +527,7 @@ function game() {
         flightToss = toss;
         grabbed = g; g.shade.visible = false;
         pos.copy(g.group.position).y += carryHeight(g) + grabClearance;
+        tossView = { mount: bird.group, point: tossFocusPoint(g), subjectHeight: 3 * g.profile.size };
         setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('grab');
         return;
       }
@@ -538,13 +543,11 @@ function game() {
       bird.group.lookAt(v.copy(pos).addScaledVector(direction, 1).addScaledVector(worldUp, .6));
       grabbed.group.position.copy(pos).y -= carryHeight(grabbed);
       grabbed.group.rotation.x = Math.sin(elapsed * 12) * .24;
+      if (tossView) tossFocusPoint(grabbed, tossView.point);
       if (elapsed >= liftDuration) {
         v.set(pos.x, 0, pos.z).normalize();
         velocity.copy(v).multiplyScalar(throwSpeed); velocity.y = tossSpeed;
         fallApex = grabbed.group.position.y + tossRise;
-        const point = grabbed.group.position.clone();
-        point.y += 1.15 * grabbed.profile.size;
-        tossView = { mount: bird.group, point, subjectHeight: 3 * grabbed.profile.size };
         setPhase('fall', 'GOAT AIRBORNE');
         recallHawk();
       }
@@ -552,7 +555,7 @@ function game() {
       const model = grabbed.group, p = model.position;
       p.addScaledVector(velocity, dt); p.y -= .5 * goatGravity * dt ** 2; velocity.y -= goatGravity * dt;
       model.rotation.x += dt * 5.6; model.rotation.z += dt * 3.1; model.rotation.y += dt * 1.7;
-      if (tossView) tossView.point.copy(p).y += 1.15 * grabbed.profile.size;
+      if (tossView) tossFocusPoint(grabbed, tossView.point);
       const ground = height(p.x, p.z);
       if (p.y <= ground + .45 * grabbed.profile.size && velocity.y < 0) {
         if (tossView) {
