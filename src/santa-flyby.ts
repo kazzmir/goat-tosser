@@ -33,7 +33,7 @@ const sleighSide = new T.ExtrudeGeometry(new T.Shape([
 ]), { depth: .10, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 1 });
 
 function createSleigh() {
-  const group = new T.Group(), runners: T.Group[][] = [];
+  const group = new T.Group(), runners: T.Group[][] = [], reindeer: T.Group[] = [];
   group.name = 'santa-sleigh';
   part(group, block, leather, 0, .97, -.3, 2.3, .26, 4.36);
   part(group, block, sleighRed, 0, 1.27, -2.45, 2.4, .86, .29);
@@ -64,7 +64,7 @@ function createSleigh() {
   for (let row = 0; row < 2; row++) for (const side of [-1, 1]) {
     const x = side * 1.45, z = 5.8 + row * 5;
     const deer = new T.Group(), legs: T.Group[] = [];
-    deer.position.set(x, .86 + row * .29, z); group.add(deer); runners.push(legs);
+    deer.position.set(x, .86 + row * .29, z); group.add(deer); runners.push(legs); reindeer.push(deer);
     part(deer, ball, deerFur, 0, .7, 0, .48, .54, 1.03);
     part(deer, ball, deerFur, 0, 1.1, .68, .32, .61, .34).rotation.x = -.36;
     part(deer, ball, leather, 0, 1.53, .96, .29, .30, .45);
@@ -82,11 +82,11 @@ function createSleigh() {
     }
     part(group, reins[row], lead, 0, 0, 0, side, 1, 1);
   }
-  return { group, runners };
+  return { group, runners, reindeer };
 }
 
 type SantaCrossing = ReturnType<typeof createSleigh> & {
-  path: ReturnType<typeof createBirdPath>; offset: T.Vector3; time: number; claimed: boolean;
+  path: ReturnType<typeof createBirdPath>; offset: T.Vector3; time: number;
 };
 
 export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, height: (x: number, z: number) => number, random = Math.random) {
@@ -118,7 +118,7 @@ export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, h
       rig.group.position.lerpVectors(path.start, path.end, .10);
       rig.group.lookAt(path.end);
       const offset = new T.Vector3(0, 2.53, .19).applyQuaternion(rig.group.quaternion);
-      crossing = { ...rig, path, offset, time: path.duration * .10, claimed: false };
+      crossing = { ...rig, path, offset, time: path.duration * .10 };
       scene.add(rig.group);
     }
     const ride = crossing;
@@ -134,16 +134,23 @@ export function createSantaFlyby(scene: T.Scene, elevation: MountainElevation, h
   }
 
   function aimPoint(elapsed: number, out: T.Vector3) {
-    if (!crossing || crossing.claimed) return false;
+    if (!crossing) return false;
     const ride = crossing;
     out.lerpVectors(ride.path.start, ride.path.end, Math.min(1, (ride.time + elapsed) / ride.path.duration)).add(ride.offset);
     return true;
   }
 
   function claim() {
-    if (!crossing || crossing.claimed) return false;
-    crossing.claimed = true;
-    return true;
+    if (!crossing) return undefined;
+    const ride = crossing;
+    const santa = ride.group.position.clone().add(ride.offset);
+    const sleigh = ride.group.localToWorld(new T.Vector3(0, 1, -.45));
+    const reindeer = ride.reindeer.map(deer => deer.localToWorld(new T.Vector3(0, .78, .1)));
+    const drift = new T.Vector3().subVectors(ride.path.end, ride.path.start).divideScalar(ride.path.duration);
+    scene.remove(ride.group);
+    crossing = undefined;
+    untilSanta = 21 + random() * 16;
+    return { santa, sleigh, reindeer, drift };
   }
 
   return { update, aimPoint, claim, reset };

@@ -325,13 +325,15 @@ function game() {
   const tossWithActiveHawk = (g: Goat) => g.tossesByHawk[activeHawk.index];
   el('toss-goal').textContent = ` / ${pad(tossGoal)}`;
 
-  const spray = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: .75, flatShading: true }), 84);
+  const spray = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ roughness: .75, flatShading: true }), 360);
+  spray.name = 'impact-debris';
   spray.frustumCulled = false;
   spray.count = 0;
   scene.add(spray);
   const gibColors = ['#a6232d', '#7d161e', '#d33936', '#ee7357', '#c65351', '#bb7a6a'].map(c => new T.Color(c));
+  const sleighColors = ['#8c221f', '#d6a153', '#603e2c', '#40191c'].map(c => new T.Color(c));
   const dummy = new T.Object3D();
-  const bits: { p: T.Vector3; v: T.Vector3; size: number; spin: number; long: number }[] = [];
+  const bits: { p: T.Vector3; v: T.Vector3; size: number; spin: number; long: number; stainOnLanding: boolean }[] = [];
   const splatGeo = new T.CircleGeometry(1, 10);
   const stainMat = new T.MeshBasicMaterial({ color: '#7e2427', transparent: true, opacity: .83, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const stains: T.Mesh[] = [];
@@ -443,25 +445,32 @@ function game() {
     toast.textContent = text; toast.classList.add('show'); toastUntil = current + 2;
   }
 
-  function spawnBurst(point: T.Vector3) {
-    bits.length = 0; spray.count = 84;
-    for (let i = 0; i < spray.count; i++) {
-      const a = fxRng() * 6.28, strength = 1.8 + fxRng() * 10;
+  function addStain(x: number, z: number, size: number) {
+    const stain = new T.Mesh(splatGeo, stainMat);
+    const y = height(x, z), gradient = new T.Vector3(y - height(x + .25, z), .25, y - height(x, z + .25));
+    stain.position.set(x, y + .09, z);
+    stain.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), gradient.normalize());
+    stain.scale.set(size, size * .64, 1);
+    stains.push(stain); scene.add(stain);
+  }
+
+  type BurstOptions = { count?: number; scale?: number; colors?: T.Color[]; drift?: T.Vector3 };
+  function spawnBurst(point: T.Vector3, { count = 84, scale = 1, colors = gibColors, drift }: BurstOptions = {}) {
+    for (let i = 0; i < count; i++) {
+      const a = fxRng() * 6.28, strength = (1.8 + fxRng() * 10) * scale;
       const p = point.clone().add(new T.Vector3(Math.sin(a) * .29, .33 + fxRng() * .39, Math.cos(a) * .29));
-      const v = new T.Vector3(Math.sin(a) * strength, 2 + fxRng() * 12, Math.cos(a) * strength);
-      bits.push({ p, v, size: i < 18 ? .21 + fxRng() * .38 : .06 + fxRng() * .15, spin: fxRng() * 14, long: i < 18 ? 1.8 + fxRng() * 1.3 : 1 });
-      spray.setColorAt(i, gibColors[i % gibColors.length]);
+      const v = new T.Vector3(Math.sin(a) * strength, (drift ? -4 : 2) + fxRng() * 12, Math.cos(a) * strength);
+      if (drift) v.addScaledVector(drift, .48);
+      const big = i < Math.ceil(count * .21);
+      spray.setColorAt(bits.length, colors[i % colors.length]);
+      bits.push({ p, v, size: (big ? .21 + fxRng() * .38 : .06 + fxRng() * .15) * scale,
+        spin: fxRng() * 14, long: big ? 1.8 + fxRng() * 1.3 : 1, stainOnLanding: Boolean(drift && colors === gibColors && i < 3) });
     }
+    spray.count = bits.length;
     if (spray.instanceColor) spray.instanceColor.needsUpdate = true;
-    for (let i = 0; i < 12; i++) {
+    if (!drift) for (let i = 0; i < 12; i++) {
       const x = point.x + (fxRng() - .5) * 5.4, z = point.z + (fxRng() - .5) * 5.4;
-      const stain = new T.Mesh(splatGeo, stainMat);
-      const y = height(x, z), gradient = new T.Vector3(y - height(x + .25, z), .25, y - height(x, z + .25));
-      stain.position.set(x, y + .09, z);
-      stain.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), gradient.normalize());
-      const s = i === 0 ? 1.6 : .14 + fxRng() * .69;
-      stain.scale.set(s, s * .64, 1);
-      stains.push(stain); scene.add(stain);
+      addStain(x, z, i === 0 ? 1.6 : .14 + fxRng() * .69);
     }
   }
 
@@ -678,7 +687,7 @@ function game() {
     if (!rangeFinished) setPhase('ready', 'HAWK READY');
   }
 
-  function recallHawk(message?: string, sound: 'miss' | 'bonus' = 'miss') {
+  function recallHawk(message?: string, sound: 'miss' | 'bonus' | 'land' = 'miss') {
     returning = true; streak.visible = false;
     if (message) {
       setPhase('return', 'RECALLING HAWK');
@@ -732,11 +741,18 @@ function game() {
       segment.set(previous, pos);
       streak.scale.y = Math.min(5.8, elapsed * profile.flightSpeed);
       streak.position.copy(pos).addScaledVector(direction, -streak.scale.y * .66); streak.quaternion.setFromUnitVectors(worldUp, direction);
-      if (santa.aimPoint(0, target) && segment.closestPointToPoint(target, true, v).distanceToSquared(target) < 1.65 ** 2 && santa.claim()) {
-        pos.copy(v);
-        addPoints(santaBonus);
-        recallHawk(`SANTA BONUS · +${santaBonus.toLocaleString('en-US')} PTS`, 'bonus');
-        return;
+      if (santa.aimPoint(0, target) && segment.closestPointToPoint(target, true, v).distanceToSquared(target) < 1.65 ** 2) {
+        const crash = santa.claim();
+        if (crash) {
+          pos.copy(v);
+          bits.length = 0;
+          spawnBurst(crash.santa, { count: 94, scale: 1.26, drift: crash.drift });
+          spawnBurst(crash.sleigh, { count: 60, scale: 1.15, colors: sleighColors, drift: crash.drift });
+          for (const deer of crash.reindeer) spawnBurst(deer, { count: 43, scale: .98, drift: crash.drift });
+          addPoints(santaBonus);
+          recallHawk(`SANTA BONUS · +${santaBonus.toLocaleString('en-US')} PTS`, 'land');
+          return;
+        }
       }
       const rare = ambient.rainbow;
       if (rare && segment.closestPointToPoint(rare.group.position, true, v).distanceToSquared(rare.group.position) < 3.6 ** 2) {
@@ -802,7 +818,7 @@ function game() {
         addPoints(points);
         landedScore.textContent = String(points);
         scoreDistance.textContent = `${(points / grabbed.profile.pointsPerMeter).toFixed(1)} M FALL`;
-        p.y = ground; spawnBurst(p);
+        p.y = ground; bits.length = 0; spawnBurst(p);
         grabbed.alive = false; model.visible = false; grabbed = undefined; flightToss = undefined;
         tosses++; tossesLabel.textContent = pad(tosses); cue('land');
         if (tosses === tossGoal) finishRange(false);
@@ -878,7 +894,10 @@ function game() {
     bits.forEach((bit, i) => {
       bit.p.addScaledVector(bit.v, dt); bit.v.y -= 21 * dt;
       const ground = height(bit.p.x, bit.p.z) + .085;
-      if (bit.p.y < ground) { bit.p.y = ground; bit.v.y = Math.max(0, -.21 * bit.v.y - .43); bit.v.x *= .79; bit.v.z *= .79; }
+      if (bit.p.y < ground) {
+        if (bit.stainOnLanding) { addStain(bit.p.x, bit.p.z, bit.size * 1.5); bit.stainOnLanding = false; }
+        bit.p.y = ground; bit.v.y = Math.max(0, -.21 * bit.v.y - .43); bit.v.x *= .79; bit.v.z *= .79;
+      }
       dummy.position.copy(bit.p); dummy.rotation.set(bit.spin + bit.p.x * .5, bit.spin, bit.p.z * .5);
       dummy.scale.set(bit.size * bit.long, bit.size, bit.size * .78); dummy.updateMatrix(); spray.setMatrixAt(i, dummy.matrix);
     });

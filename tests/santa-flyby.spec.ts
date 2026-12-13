@@ -15,17 +15,30 @@ test('Santa only flies in snow and the bonus can be claimed once per crossing', 
   const start = target.clone();
   expect(santa.aimPoint(1, target)).toBe(true);
   expect(target.distanceTo(start)).toBeGreaterThan(10);
-  expect(santa.claim()).toBe(true);
-  expect(santa.claim()).toBe(false);
+  const crash = santa.claim();
+  expect(crash?.reindeer).toHaveLength(4);
+  expect(crash?.sleigh.distanceTo(crash.santa)).toBeGreaterThan(1);
+  expect(scene.getObjectByName('santa-sleigh')).toBeUndefined();
+  expect(santa.claim()).toBeUndefined();
   expect(santa.aimPoint(0, target)).toBe(false);
   expect(santaBonus).toBe(1000);
   santa.update(0, false, eye);
   expect(scene.getObjectByName('santa-sleigh')).toBeUndefined();
 });
 
-test('hitting Santa with a hawk adds 1,000 points without counting a goat toss', async ({ page }) => {
+type SantaProbe = Window & { splatPlayed?: boolean; santaCrash?: { visible: boolean; debris: number } };
+
+test('hitting Santa destroys the whole sleigh, plays a splat, and adds 1,000 points', async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 960, height: 680 });
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const playback = play.call(this);
+      if (/goat-splat-[1-6]\.mp3$/.test(this.src)) void playback.then(() => { (window as SantaProbe).splatPlayed = true; }, () => {});
+      return playback;
+    };
+  });
   await page.route('**/src/santa-flyby.ts*', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replaceAll('11 + random() * 9', '.25') });
@@ -33,7 +46,10 @@ test('hitting Santa with a hawk adds 1,000 points without counting a goat toss',
   await page.route('**/src/main.ts*', async route => {
     const response = await route.fetch();
     const lock = 'santaLocked = Math.hypot(x - px, y - py) < best;';
-    await route.fulfill({ response, body: (await response.text()).replace(lock, `window.__santaAim = [x, y]; ${lock}`) });
+    const draw = 'renderer.render(scene, view);';
+    const body = (await response.text()).replace(lock, `window.__santaAim = [x, y]; ${lock}`)
+      .replace(draw, `window.santaCrash = { visible: Boolean(scene.getObjectByName('santa-sleigh')), debris: spray.count }; ${draw}`);
+    await route.fulfill({ response, body });
   });
   await page.goto('/?range=4');
   const range = (await page.locator('#viewport').boundingBox())!;
@@ -51,4 +67,6 @@ test('hitting Santa with a hawk adds 1,000 points without counting a goat toss',
   await expect(page.locator('#toast')).toHaveText('SANTA BONUS · +1,000 PTS');
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(page.locator('#shots')).toHaveText('01');
+  await expect.poll(() => page.evaluate(() => (window as SantaProbe).santaCrash)).toEqual({ visible: false, debris: 326 });
+  await expect.poll(() => page.evaluate(() => (window as SantaProbe).splatPlayed)).toBe(true);
 });
