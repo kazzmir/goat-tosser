@@ -60,27 +60,33 @@ test('the six-color trail fades and is gone within half a second', () => {
 test('hitting a rainbow bird unlocks a selectable hawk with two charges', async ({ page }) => {
   test.setTimeout(65_000);
   await page.setViewportSize({ width: 960, height: 680 });
-  // Shorten only the first spawn delay; exercise the real moving target and swept collision.
+  // Shorten the first spawn delay and sample the projected target in the test only.
   await page.route('**/src/ambient-birds.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
     await route.fulfill({ response, body: source.replace('12 + random() * 8', '0.25') });
   });
+  await page.route('**/src/main.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const lock = 'rainbowLocked = Math.hypot(x - px, y - py) < best;';
+    await route.fulfill({ response, body: source.replace(lock, `window.__rainbowAim = [x, y]; ${lock}`) });
+  });
   await page.goto('/');
   const bonus = page.getByRole('button', { name: 'Select Rainbow' });
   await expect(bonus).toBeHidden();
-  await page.waitForFunction(() => {
-    const marker = document.querySelector<HTMLElement>('#rainbow-marker')!;
-    const box = marker.getBoundingClientRect();
-    return !marker.hidden && box.x > innerWidth * .30 && box.x < innerWidth * .70;
-  }, undefined, { timeout: 35_000 });
-  const marker = page.locator('#rainbow-marker');
-  await expect(page.locator('#toast')).toBeEmpty();
+  await expect(page.locator('#markers .marker')).toHaveCount(8);
+  const range = (await page.locator('#viewport').boundingBox())!;
   await expect(async () => {
-    const box = (await marker.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const point = await page.evaluate(() => (window as Window & { __rainbowAim?: [number, number] }).__rainbowAim);
+    expect(point).toBeDefined();
+    const [x, y] = point!;
+    expect(x).toBeGreaterThan(range.width * .30);
+    expect(x).toBeLessThan(range.width * .70);
+    await page.mouse.move(range.x + x, range.y + y);
     await expect(page.locator('#target-label')).toHaveText('RAINBOW BIRD · IN RANGE', { timeout: 350 });
-  }).toPass({ timeout: 2_000 });
+  }).toPass({ timeout: 35_000, intervals: [120, 250, 350] });
+  await expect(page.locator('#toast')).toBeEmpty();
   await page.keyboard.press('Space');
   await expect(page.locator('#toast')).toHaveText('RAINBOW HAWK UNLOCKED · 2 FLIGHTS');
   await expect(bonus).toBeDisabled();
@@ -88,7 +94,6 @@ test('hitting a rainbow bird unlocks a selectable hawk with two charges', async 
   await expect(bonus).toBeEnabled();
   await page.keyboard.press('3');
   await expect(bonus).toHaveAttribute('aria-pressed', 'true');
-  const range = (await page.locator('#viewport').boundingBox())!;
   for (const shot of ['02', '03']) {
     await page.mouse.click(range.x + range.width * .45, range.y + range.height * .32);
     await expect(page.locator('#shots')).toHaveText(shot);

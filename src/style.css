@@ -392,13 +392,6 @@ h2 {
   color: #fff6bb;
   background: currentColor;
 }
-.rainbow-marker {
-  width: 11px;
-  height: 11px;
-  color: #fff6df;
-  background: linear-gradient(135deg, #ff7d80, #ffe86e 35%, #78ebad 55%, #9f9fff 80%);
-  box-shadow: 0 0 10px #ffd4f199;
-}
 .fall-score {
   position: absolute;
   transform: translateY(-50%);

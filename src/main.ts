@@ -56,7 +56,6 @@ function game() {
   const terrainRelief = elevationRange.summit - elevationRange.floor;
   const ambient = createAmbientBirds(scene, elevationRange, height);
   const rainbowTrail = createRainbowTrail(scene);
-  const rainbowMarker = el('rainbow-marker');
   const scoreReveal = createScoreReveal(el('score-reveal'));
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -261,7 +260,7 @@ function game() {
       h.bird.group.visible = false;
     }
     if (activeHawk.profile.limited) activateHawk(lastPermanentHawk);
-    ambient.collectRainbow(); rainbowTrail.clear(); rainbowMarker.hidden = true;
+    ambient.collectRainbow(); rainbowTrail.clear();
     toastUntil = 0; toast.classList.remove('show'); bits.length = 0; spray.count = 0;
     for (const stain of stains) scene.remove(stain);
     stains.length = 0; streak.visible = false;
@@ -347,7 +346,7 @@ function game() {
   function selectTarget() {
     const ax = usePointerAim ? aim.x : .5, ay = usePointerAim ? aim.y : .52;
     const px = ax * width, py = ay * viewHeight;
-    let best = 34; locked = undefined; rainbowLocked = false; rainbowMarker.hidden = true;
+    let best = 34; locked = undefined; rainbowLocked = false;
     for (const g of goats) {
       g.marker.hidden = true; g.marker.classList.remove('hot');
       if (!g.alive || g === grabbed) continue;
@@ -367,9 +366,7 @@ function game() {
       target.copy(rare.group.position).project(camera);
       if (target.z >= -1 && target.z <= 1 && Math.abs(target.x) < .97 && Math.abs(target.y) < .94) {
         const x = (.5 + target.x * .5) * width, y = (.5 - target.y * .5) * viewHeight;
-        rainbowMarker.hidden = false;
-        rainbowMarker.style.left = `${x}px`; rainbowMarker.style.top = `${y - 14}px`;
-        rainbowLocked = Math.min(Math.hypot(x - px, y - py), Math.hypot(x - px, y - 17 - py)) < best;
+        rainbowLocked = Math.hypot(x - px, y - py) < best;
         if (rainbowLocked) locked = undefined;
       }
     }
