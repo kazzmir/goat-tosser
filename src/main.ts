@@ -71,7 +71,7 @@ function nextSplat() {
   return lastSplat;
 }
 
-function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
+function cue(kind: 'launch' | 'bonus' | 'land' | 'miss') {
   if (muted) return;
   if (kind === 'launch' || kind === 'land') {
     if (kind === 'launch') unlockSynth();
@@ -82,7 +82,7 @@ function cue(kind: 'launch' | 'grab' | 'land' | 'miss') {
   }
   if (!audio || !masterBus || audio.state !== 'running') return;
   const osc = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime;
-  const [from, to, length] = { grab: [150, 235, .15], miss: [160, 55, .20] }[kind];
+  const [from, to, length] = { bonus: [150, 235, .15], miss: [160, 55, .20] }[kind];
   osc.type = 'triangle';
   osc.frequency.setValueAtTime(from, t);
   osc.frequency.exponentialRampToValueAtTime(to, t + length);
@@ -601,7 +601,7 @@ function game() {
     setPhase('ready', tosses === tossGoal ? 'RANGE CLEARED' : 'HAWK READY');
   }
 
-  function recallHawk(message?: string, sound: 'miss' | 'grab' = 'miss') {
+  function recallHawk(message?: string, sound: 'miss' | 'bonus' = 'miss') {
     returning = true; streak.visible = false;
     if (message) {
       setPhase('return', 'RECALLING HAWK');
@@ -660,7 +660,7 @@ function game() {
         pos.copy(v);
         ambient.collectRainbow();
         bonusHawk.stamina.reset(performance.now());
-        recallHawk('RAINBOW HAWK UNLOCKED · 2 FLIGHTS', 'grab');
+        recallHawk('RAINBOW HAWK UNLOCKED · 2 FLIGHTS', 'bonus');
         return;
       }
       for (const g of goats) {
@@ -678,7 +678,7 @@ function game() {
         grabbed = g; g.shade.visible = false;
         pos.copy(g.group.position).y += carryHeight(g) + grabClearance;
         tossView = { mount: bird.group, point: tossFocusPoint(g), subjectHeight: 3 * g.profile.size };
-        setPhase('lift', `G-${pad(g.index + 1)} GRABBED`); cue('grab');
+        setPhase('lift', `G-${pad(g.index + 1)} GRABBED`);
         return;
       }
       if (terrainHit) recallHawk('MISSED · HIT THE MOUNTAIN');
