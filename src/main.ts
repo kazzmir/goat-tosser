@@ -8,7 +8,7 @@ import { defaultHawk, hawkProfiles } from './hawks';
 import { createAmbientBirds } from './ambient-birds';
 import { createRainbowBird } from './rainbow-bird';
 import { createRainbowTrail } from './rainbow-trail';
-import { placeHawkCamera } from './hawk-view';
+import { aimHawkCamera, placeHawkCamera } from './hawk-view';
 import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -132,6 +132,7 @@ function game() {
   let phase: 'ready' | 'flight' | 'lift' | 'fall' | 'return' = 'ready';
   let phaseStart = 0, grabbed: Goat | undefined, locked: Goat | undefined, rainbowLocked = false, returning = false;
   let flightToss: ReturnType<typeof tossFor>;
+  let tossView: { mount: T.Object3D; point: T.Vector3; subjectHeight: number; until?: number } | undefined;
   const launchOffset = 18, maxFlightDistance = defaultHawk.flightSpeed * 2.8;
   const maxAimDistance = launchOffset + maxFlightDistance;
   const farSide = 80 * terrainWidthScale;
@@ -277,7 +278,8 @@ function game() {
   new ResizeObserver(resize).observe(viewport); resize();
 
   function reset(initial = false) {
-    current = 0; shots = 0; tosses = 0; totalPoints = 0; grabbed = undefined; locked = undefined; returning = false; flightToss = undefined;
+    current = 0; shots = 0; tosses = 0; totalPoints = 0; grabbed = undefined; locked = undefined; returning = false;
+    flightToss = undefined; tossView = undefined;
     const now = performance.now();
     for (const h of roster) {
       h.stamina.reset(now, h.profile.limited ? 0 : h.stamina.capacity);
@@ -407,7 +409,7 @@ function game() {
   function launch() {
     const { stamina, bird, profile } = activeHawk;
     if (phase !== 'ready' || tosses === tossGoal || dialog.open || !stamina.launch(performance.now())) return;
-    touchAim = undefined;
+    touchAim = undefined; tossView = undefined;
     const { ax, ay } = selectTarget();
     ray.setFromCamera(new T.Vector2(ax * 2 - 1, 1 - ay * 2), camera);
     const origin = bird.group.position;
@@ -540,6 +542,9 @@ function game() {
         v.set(pos.x, 0, pos.z).normalize();
         velocity.copy(v).multiplyScalar(throwSpeed); velocity.y = tossSpeed;
         fallApex = grabbed.group.position.y + tossRise;
+        const point = grabbed.group.position.clone();
+        point.y += 1.15 * grabbed.profile.size;
+        tossView = { mount: bird.group, point, subjectHeight: 3 * grabbed.profile.size };
         setPhase('fall', 'GOAT AIRBORNE');
         recallHawk();
       }
@@ -547,8 +552,14 @@ function game() {
       const model = grabbed.group, p = model.position;
       p.addScaledVector(velocity, dt); p.y -= .5 * goatGravity * dt ** 2; velocity.y -= goatGravity * dt;
       model.rotation.x += dt * 5.6; model.rotation.z += dt * 3.1; model.rotation.y += dt * 1.7;
+      if (tossView) tossView.point.copy(p).y += 1.15 * grabbed.profile.size;
       const ground = height(p.x, p.z);
       if (p.y <= ground + .45 * grabbed.profile.size && velocity.y < 0) {
+        if (tossView) {
+          tossView.point.set(p.x, ground + .85, p.z);
+          tossView.subjectHeight = Math.max(3.5, tossView.subjectHeight);
+          tossView.until = current + .85;
+        }
         const points = pointsForDrop(grabbed.profile, fallApex - ground);
         // Judge a high toss against that goat class's ideal summit-to-floor drop.
         const theoreticalMaximum = pointsForDrop(grabbed.profile, terrainRelief + flightToss.apexGain);
@@ -613,10 +624,15 @@ function game() {
     updateFlight(dt);
     updateReturn(dt);
     const flying = activeHawk.bird.group.visible;
-    const riding = hawkView && flying;
+    if (tossView?.until !== undefined && current >= tossView.until) tossView = undefined;
+    const watchedToss = hawkView ? tossView : undefined;
+    const riding = hawkView && (flying || watchedToss !== undefined);
     const view = riding ? hawkCamera : camera;
-    if (riding) placeHawkCamera(hawkCamera, activeHawk.bird.group);
-    hawkOverlay.hidden = !hawkView || flying;
+    if (riding) {
+      placeHawkCamera(hawkCamera, watchedToss?.mount ?? activeHawk.bird.group);
+      aimHawkCamera(hawkCamera, camera.aspect < 1 ? 72 : 65, watchedToss?.point, watchedToss?.subjectHeight);
+    }
+    hawkOverlay.hidden = !hawkView || riding;
     if (hawkOverlay.dataset.hawk !== activeHawk.profile.appearance) hawkOverlay.dataset.hawk = activeHawk.profile.appearance;
     markers.hidden = riding;
     const rainbowFlying = activeHawk.profile.appearance === 'rainbow' && flying;
