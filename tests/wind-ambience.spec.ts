@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 type WindProbe = Window & { windLoops?: number[]; windStops?: number; masterGain?: GainNode };
 
-test('background wind loops after interaction and follows the Sound toggle', async ({ page }) => {
+test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] } });
+
+test('background wind loops on load when autoplay is allowed and follows the Sound toggle', async ({ page }) => {
   await page.addInitScript(() => {
     const probe = window as WindProbe;
     probe.windLoops = [];
@@ -26,9 +28,8 @@ test('background wind loops after interaction and follows the Sound toggle', asy
   });
   await page.goto('/');
   const loops = () => page.evaluate(() => (window as WindProbe).windLoops);
-  expect(await loops()).toEqual([]);
-  await page.getByRole('button', { name: 'Orbit right' }).click();
   await expect.poll(loops).toHaveLength(1);
+  expect(await page.evaluate(() => (window as WindProbe).masterGain?.context.state)).toBe('running');
   expect((await loops())![0]).toBeCloseTo(37, 2);
   const slider = page.getByRole('slider', { name: 'Sound volume' });
   await slider.press('Home');

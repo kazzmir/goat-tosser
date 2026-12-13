@@ -112,6 +112,8 @@ function applyVolume() {
 }
 renderSoundSetting();
 applyVolume();
+// Try on load; the click and key handlers retry if the browser blocks autoplay.
+beginAmbientAudio();
 volumeSlider.addEventListener('input', () => {
   masterLevel = volumeSlider.valueAsNumber;
   try { localStorage.setItem(volumeSetting, String(masterLevel)); }
