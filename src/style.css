@@ -382,7 +382,7 @@ h2 {
   position: absolute;
   width: 6px;
   height: 6px;
-  color: #e1fc8d;
+  color: var(--goat-tag, #e1fc8d);
   transform: translate(-50%, -100%) rotate(45deg);
   border: 1px solid currentColor;
   background: #233116ab;
@@ -523,6 +523,13 @@ h2 {
 .reticle.locked {
   color: var(--lime);
   border-color: var(--lime);
+}
+.reticle.blocked {
+  color: #ffab87;
+  border-color: currentColor;
+}
+.reticle.blocked span:not(:empty) {
+  border-color: #ffab8780;
 }
 .reticle span {
   position: absolute;

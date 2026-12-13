@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { GoatProfile } from './goat-physics';
 
 export function random(seed: number) {
   return () => {
@@ -185,7 +186,8 @@ export function landscape(scene: T.Scene) {
   return (bounds.max.y - bounds.min.y) * terrainHeightScale;
 }
 
-const white = flat('#f3e6ce'), light = flat('#fff5e0'), muzzle = flat('#a9a28f');
+const white = flat('#f3e6ce');
+const coats = new Map<GoatProfile, { coat: T.MeshStandardMaterial; lighter: T.MeshStandardMaterial; muzzle: T.MeshStandardMaterial }>();
 const dark = flat('#342f28'), horn = flat('#a5895f');
 const icosa = new T.IcosahedronGeometry(1, 1), ball = new T.SphereGeometry(1, 7, 5), block = new T.BoxGeometry(1, 1, 1);
 function piece(group: T.Group, geo: T.BufferGeometry, mat: T.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
@@ -195,16 +197,23 @@ function piece(group: T.Group, geo: T.BufferGeometry, mat: T.Material, x: number
   return mesh;
 }
 
-export function goat() {
+export function goat(profile: GoatProfile) {
   const group = new T.Group(), legs: T.Group[] = [];
-  piece(group, icosa, white, 0, .88, -.10, .50, .51, .91);
-  piece(group, icosa, light, 0, 1.09, .47, .35, .59, .37).rotation.x = .34;
-  piece(group, icosa, light, 0, 1.56, .67, .33, .34, .43);
+  let colors = coats.get(profile);
+  if (!colors) {
+    colors = { coat: flat(profile.coat), lighter: flat(profile.highlight), muzzle: flat(profile.coat) };
+    colors.muzzle.color.multiplyScalar(.58);
+    coats.set(profile, colors);
+  }
+  const { coat, lighter, muzzle } = colors;
+  piece(group, icosa, coat, 0, .88, -.10, .50, .51, .91);
+  piece(group, icosa, lighter, 0, 1.09, .47, .35, .59, .37).rotation.x = .34;
+  piece(group, icosa, lighter, 0, 1.56, .67, .33, .34, .43);
   piece(group, ball, muzzle, 0, 1.41, .96, .22, .15, .20);
-  piece(group, icosa, white, 0, 1.18, .83, .13, .23, .13);
-  piece(group, icosa, light, 0, 1.11, -.96, .13, .26, .12).rotation.x = -.75;
+  piece(group, icosa, coat, 0, 1.18, .83, .13, .23, .13);
+  piece(group, icosa, lighter, 0, 1.11, -.96, .13, .26, .12).rotation.x = -.75;
   for (const side of [-1, 1]) {
-    piece(group, ball, white, side * .34, 1.60, .60, .27, .09, .14).rotation.z = side * .31;
+    piece(group, ball, coat, side * .34, 1.60, .60, .27, .09, .14).rotation.z = side * .31;
     piece(group, ball, dark, side * .275, 1.60, .85, .045, .043, .045);
     const curve = new T.CatmullRomCurve3([new T.Vector3(side * .18, 1.71, .66), new T.Vector3(side * .23, 1.98, .59), new T.Vector3(side * .27, 2.12, .40)]);
     const tube = new T.TubeGeometry(curve, 4, .065, 5, false);
@@ -212,12 +221,12 @@ export function goat() {
     for (const z of [-.58, .44]) {
       const leg = new T.Group();
       leg.position.set(side * .31, .70, z);
-      piece(leg, block, white, 0, -.31, 0, .15, .61, .17);
+      piece(leg, block, coat, 0, -.31, 0, .15, .61, .17);
       piece(leg, block, dark, 0, -.61, .05, .17, .15, .24);
       group.add(leg); legs.push(leg);
     }
   }
-  group.scale.setScalar(1.30);
+  group.scale.setScalar(1.30 * profile.size);
   return { group, legs };
 }
 
