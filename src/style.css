@@ -4,7 +4,6 @@
   background: #111813;
   --lime: #d4f860;
   --mono: "DM Mono", monospace;
-  --muted: #9ca598;
   --line: #323c32;
   --ink: #111813;
   color-scheme: dark;
@@ -70,13 +69,6 @@ button:disabled {
   place-items: center;
   background: var(--lime);
   border-radius: 7px;
-}
-.brand small {
-  display: block;
-  font: 9px var(--mono);
-  color: var(--muted);
-  letter-spacing: 0.13em;
-  margin-top: 4px;
 }
 .top-actions,
 .eyebrow,
