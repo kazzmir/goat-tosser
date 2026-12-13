@@ -14,7 +14,7 @@ import './style.css';
 
 const el = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const viewport = el('viewport'), range = el('range'), reticle = el('reticle'), status = el('status');
-const markers = el('markers'), dialog = el<HTMLDialogElement>('help-dialog');
+const dialog = el<HTMLDialogElement>('help-dialog');
 const hawkViewButton = el<HTMLButtonElement>('hawk-view'), hawkOverlay = el('hawk-overlay');
 const tossesLabel = el('tosses'), shotsLabel = el('shots'), toast = el('toast'), bearing = el('bearing'), targetLabel = el('target-label');
 const sound = el<HTMLButtonElement>('sound');
@@ -188,7 +188,7 @@ function game() {
   ] as const);
   type Goat = ReturnType<typeof goat> & {
     angle: number; radius: number; speed: number; offset: number; index: number; alive: boolean;
-    marker: HTMLDivElement; shade: T.Mesh; profile: GoatProfile; tossesByHawk: ReturnType<typeof tossFor>[];
+    shade: T.Mesh; profile: GoatProfile; tossesByHawk: ReturnType<typeof tossFor>[];
   };
   const carryHeight = (g: Goat) => 2.1 * g.profile.size;
   const tossFocusPoint = (g: Goat, point = new T.Vector3()) => {
@@ -197,12 +197,10 @@ function game() {
   };
   const goats: Goat[] = starts.map(([angle, radius, kind], index) => {
     const profile = goatClasses[kind], tossesByHawk = roster.map(h => tossFor(h.profile, profile));
-    const model = goat(profile), shade = shadow(), marker = document.createElement('div');
+    const model = goat(profile), shade = shadow();
     shade.scale.setScalar(profile.size);
-    marker.className = 'marker'; marker.dataset.goat = String(index + 1);
-    marker.style.setProperty('--goat-tag', profile.tag);
-    markers.append(marker); scene.add(model.group, shade);
-    return { ...model, profile, tossesByHawk, angle, radius, index, marker, shade, speed: (.047 + rng() * .029) * (1 - .18 * (profile.size - 1)) * (index % 2 ? 1 : -1), offset: rng() * 6.28, alive: true };
+    scene.add(model.group, shade);
+    return { ...model, profile, tossesByHawk, angle, radius, index, shade, speed: (.047 + rng() * .029) * (1 - .18 * (profile.size - 1)) * (index % 2 ? 1 : -1), offset: rng() * 6.28, alive: true };
   });
   const tossGoal = goats.filter(g => g.tossesByHawk.some(Boolean)).length;
   const tossWithActiveHawk = (g: Goat) => g.tossesByHawk[activeHawk.index];
@@ -423,17 +421,13 @@ function game() {
     const px = ax * width, py = ay * viewHeight;
     let best = 34; locked = undefined; rainbowLocked = false;
     for (const g of goats) {
-      g.marker.hidden = true; g.marker.classList.remove('hot');
       if (!g.alive || g === grabbed) continue;
       v.copy(g.group.position).y += 1.27 * g.profile.size;
       if (!visible(v)) continue;
       target.copy(v).project(camera);
       if (target.z > 1 || target.z < -1 || Math.abs(target.x) > .97 || Math.abs(target.y) > .94) continue;
       const gx = (target.x * .5 + .5) * width, gy = (.5 - target.y * .5) * viewHeight;
-      const markerY = gy - 12 * g.profile.size;
-      g.marker.hidden = false;
-      g.marker.style.left = `${gx}px`; g.marker.style.top = `${markerY}px`;
-      const distance = Math.min(Math.hypot(gx - px, gy - py), Math.hypot(gx - px, markerY - 3 - py));
+      const distance = Math.hypot(gx - px, gy - py);
       if (distance < best) { best = distance; locked = g; }
     }
     const rare = ambient.rainbow;
@@ -445,7 +439,6 @@ function game() {
         if (rainbowLocked) locked = undefined;
       }
     }
-    if (locked) locked.marker.classList.add('hot');
     return { ax, ay, px, py };
   }
 
@@ -676,7 +669,6 @@ function game() {
     }
     hawkOverlay.hidden = !hawkView || riding;
     if (hawkOverlay.dataset.hawk !== activeHawk.profile.appearance) hawkOverlay.dataset.hawk = activeHawk.profile.appearance;
-    markers.hidden = riding;
     const rainbowFlying = activeHawk.profile.appearance === 'rainbow' && flying;
     rainbowTrail.update(time / 1000, rainbowFlying ? activeHawk.bird.group.position : undefined, view.position);
     updateStamina();

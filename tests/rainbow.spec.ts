@@ -75,7 +75,7 @@ test('hitting a rainbow bird unlocks a selectable hawk with two charges', async 
   await page.goto('/');
   const bonus = page.getByRole('button', { name: 'Select Rainbow' });
   await expect(bonus).toBeHidden();
-  await expect(page.locator('#markers .marker')).toHaveCount(8);
+  await expect(page.locator('#markers, .marker')).toHaveCount(0);
   const range = (await page.locator('#viewport').boundingBox())!;
   await expect(async () => {
     const point = await page.evaluate(() => (window as Window & { __rainbowAim?: [number, number] }).__rainbowAim);

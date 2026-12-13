@@ -136,8 +136,7 @@ button:disabled {
 }
 .sky,
 .viewport,
-.scene-shade,
-.markers {
+.scene-shade {
   position: absolute;
   inset: 0;
 }
@@ -357,25 +356,10 @@ h2 {
   background: #e7cea0;
   box-shadow: none;
 }
-.markers,
 .reticle,
 .toast,
 .telemetry {
   pointer-events: none;
-}
-.marker {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  color: var(--goat-tag, #e1fc8d);
-  transform: translate(-50%, -100%) rotate(45deg);
-  border: 1px solid currentColor;
-  background: #233116ab;
-  filter: drop-shadow(0 1px 2px #162215);
-}
-.marker.hot {
-  color: #fff6bb;
-  background: currentColor;
 }
 .fall-score {
   position: absolute;

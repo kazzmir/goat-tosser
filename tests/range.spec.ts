@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { aimAtGoat, goatAimPoint, goatOnScreen, installGoatAimProbe } from './goat-aim';
 
 test('score a toss, miss without changing the score, then restock', async ({ page }) => {
   test.setTimeout(65_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  await installGoatAimProbe(page);
   await page.goto('/');
-  const target = page.locator('.marker[data-goat="2"]');
-  await expect(target).toBeVisible();
-  await expect(target).toBeEmpty();
-  const box = (await target.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
+  await expect(page.locator('#markers, .marker')).toHaveCount(0);
+  await aimAtGoat(page, 2);
   await expect(page.locator('#target-label')).toContainText('G-02');
   await page.keyboard.press('Space');
   await expect(page.locator('#shots')).toHaveText('01');
@@ -20,7 +19,7 @@ test('score a toss, miss without changing the score, then restock', async ({ pag
   await expect(liveScore).toHaveText(/^\+[1-9]\d*$/);
   const airbornePoints = Number(await liveScore.textContent());
   await expect(page.locator('#tosses')).toHaveText('01');
-  await expect(target).toBeHidden();
+  await expect.poll(() => goatOnScreen(page, 2)).toBe(false);
   await expect(liveScore).toBeHidden();
   const points = Number(await lastScore.textContent());
   const total = page.locator('.stats #total-score');
@@ -40,10 +39,7 @@ test('score a toss, miss without changing the score, then restock', async ({ pag
   await expect(page.locator('#tosses')).toHaveText('01');
   await expect(lastScore).toHaveText(String(points));
   await expect(total).toHaveText(String(points));
-  const nextTarget = page.locator('.marker[data-goat="5"]');
-  await expect(nextTarget).toBeVisible();
-  const nextBox = (await nextTarget.boundingBox())!;
-  await page.mouse.move(nextBox.x + nextBox.width / 2, nextBox.y + nextBox.height + 6);
+  await aimAtGoat(page, 5);
   await expect(page.locator('#target-label')).toContainText('G-05');
   await page.keyboard.press('Space');
   await expect(page.locator('#tosses')).toHaveText('02');
@@ -55,7 +51,7 @@ test('score a toss, miss without changing the score, then restock', async ({ pag
   await expect(total).toHaveText('0');
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(page.locator('#shots')).toHaveText('00');
-  await expect(target).toBeVisible();
+  await expect.poll(() => goatOnScreen(page, 2)).toBe(true);
 });
 
 test('only scores above half the maximum stamp each digit', async ({ page }) => {
@@ -86,7 +82,7 @@ test('only scores above half the maximum stamp each digit', async ({ page }) => 
 test('a mountain collision recalls the hawk even if the player orbits', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.locator('.marker[data-goat="2"]')).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
   await page.mouse.click(650, 310);
   await expect(page.locator('#toast')).toContainText('HIT THE MOUNTAIN');
   await expect(page.locator('#status')).toContainText('RECALLING HAWK');
@@ -157,15 +153,14 @@ test.describe('touchscreen', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
   test('tap to aim without firing, then tap again to launch', async ({ page }) => {
+    await installGoatAimProbe(page);
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Launch hawk' })).toHaveCount(0);
-    const target = page.locator('.marker[data-goat="5"]');
-    await expect(target).toBeVisible();
-    const box = (await target.boundingBox())!;
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 6);
+    const { x, y } = await goatAimPoint(page, 5);
+    await page.touchscreen.tap(x, y);
     await expect(page.locator('#target-label')).toContainText('G-05');
     await expect(page.locator('#shots')).toHaveText('00');
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 6);
+    await page.touchscreen.tap(x, y);
     await expect(page.locator('#shots')).toHaveText('01');
     await expect(page.locator('#tosses')).toHaveText('01');
   });

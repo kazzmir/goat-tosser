@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { aimHawkCamera, placeHawkCamera } from '../src/hawk-view';
+import { aimAtGoat, installGoatAimProbe } from './goat-aim';
 
 test('the onboard camera stays in the hawk’s head and looks along its flight direction', () => {
   const camera = new PerspectiveCamera();
@@ -40,7 +41,7 @@ test('Hawk View shows the perched overlay and switches to the onboard view in fl
   await page.setViewportSize({ width: 960, height: 660 });
   await page.goto('/');
   const toggle = page.getByRole('button', { name: 'Hawk View' });
-  const overlay = page.locator('#hawk-overlay'), markers = page.locator('#markers');
+  const overlay = page.locator('#hawk-overlay'), reticle = page.locator('#reticle');
   await expect(toggle).toContainText('(key H)');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(overlay).toBeHidden();
@@ -52,11 +53,10 @@ test('Hawk View shows the perched overlay and switches to the onboard view in fl
   await page.mouse.click(box.x + box.width * .45, box.y + box.height * .32);
   await expect(page.locator('#status')).toHaveText('HAWK IN FLIGHT');
   await expect(overlay).toBeHidden();
-  await expect(markers).toBeHidden();
-  await expect(page.locator('#reticle')).toBeHidden();
+  await expect(reticle).toBeHidden();
   await expect(page.locator('#status')).toHaveText('HAWK READY');
   await expect(overlay).toBeVisible();
-  await expect(markers).toBeVisible();
+  await expect(reticle).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(overlay).toBeHidden();
@@ -64,19 +64,14 @@ test('Hawk View shows the perched overlay and switches to the onboard view in fl
 
 test('Hawk View frames the goat from pickup through impact', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 660 });
-  await page.route('**/src/main.ts*', async route => {
-    const response = await route.fetch();
-    const source = await response.text();
+  await installGoatAimProbe(page, source => {
     const focus = 'aimHawkCamera(hawkCamera, camera.aspect < 1 ? 72 : 65, watchedToss?.point, watchedToss?.subjectHeight);';
     const probe = `${focus} if (phase === 'lift' && watchedToss) window.__pickupFocus = watchedToss.point.clone().project(hawkCamera).toArray();`;
-    await route.fulfill({ response, body: source.replace(focus, probe) });
+    return source.replace(focus, probe);
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Hawk View' }).click();
-  const target = page.locator('.marker[data-goat="2"]');
-  await expect(target).toBeVisible();
-  const box = (await target.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
+  await aimAtGoat(page, 2);
   await expect(page.locator('#target-label')).toContainText('G-02');
   await page.keyboard.press('Space');
   await expect.poll(() => page.evaluate(() => {

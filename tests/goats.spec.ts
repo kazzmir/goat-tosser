@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { goatClasses, pointsForDrop, tossFor } from '../src/goat-physics';
 import { blackwing, defaultHawk } from '../src/hawks';
+import { aimAtGoat, goatOnScreen, installGoatAimProbe } from './goat-aim';
 
 test('light goats go higher but heavy goats score more on the same terrain', () => {
   const { light, standard, heavy, giant } = goatClasses;
@@ -18,15 +19,15 @@ test('light goats go higher but heavy goats score more on the same terrain', () 
   expect(tossFor(blackwing, giant)).toBeDefined();
   expect(blackwing.flightSpeed).toBeLessThan(defaultHawk.flightSpeed);
   expect(blackwing.staminaBars).toBe(2);
+  expect(new Set(Object.values(goatClasses).map(profile => profile.coat)).size).toBe(4);
 });
 
 test('change hawks while perched and lift the giant with Blackwing', async ({ page }) => {
   test.setTimeout(65_000);
   await page.setViewportSize({ width: 960, height: 660 });
+  await installGoatAimProbe(page);
   await page.goto('/');
-  const giant = page.locator('.marker[data-goat="4"]');
-  const standard = page.locator('.marker[data-goat="2"]');
-  await expect(giant).toBeVisible();
+  await expect.poll(() => goatOnScreen(page, 4)).toBe(true);
   const redtailButton = page.getByRole('button', { name: 'Select Redtail' });
   const blackwingButton = page.getByRole('button', { name: 'Select Blackwing' });
   const blackwingMeter = page.getByRole('meter', { name: 'Blackwing stamina' });
@@ -34,12 +35,7 @@ test('change hawks while perched and lift the giant with Blackwing', async ({ pa
   await expect(blackwingButton).toHaveAttribute('aria-pressed', 'false');
   await expect(blackwingMeter).toHaveAttribute('aria-valuemax', '2');
   await expect(page.locator('#toss-goal')).toHaveText('/ 08');
-  expect(await giant.evaluate(el => getComputedStyle(el).color)).not.toBe(await standard.evaluate(el => getComputedStyle(el).color));
-  const aimAtGiant = async () => {
-    const box = (await giant.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
-  };
-  await aimAtGiant();
+  await aimAtGoat(page, 4);
   await expect(page.locator('#target-label')).toContainText('158 KG · TOO HEAVY');
   await page.keyboard.press('Space');
   await expect(page.locator('#shots')).toHaveText('01');
@@ -50,19 +46,19 @@ test('change hawks while perched and lift the giant with Blackwing', async ({ pa
   await expect(page.locator('#status')).toHaveText('HAWK READY');
   await expect(page.locator('#tosses')).toHaveText('00');
   await expect(page.locator('#total-score')).toHaveText('0');
-  await expect(giant).toBeVisible();
+  await expect.poll(() => goatOnScreen(page, 4)).toBe(true);
   await blackwingButton.click();
   await expect(blackwingButton).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('1');
   await expect(redtailButton).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('2');
   await expect(blackwingButton).toHaveAttribute('aria-pressed', 'true');
-  await aimAtGiant();
+  await aimAtGoat(page, 4);
   await expect(page.locator('#target-label')).toContainText('158 KG · GIANT');
   await page.keyboard.press('Space');
   await expect(page.locator('#shots')).toHaveText('02');
   await expect(blackwingMeter).toHaveAttribute('aria-valuenow', '1');
   await expect(page.locator('#tosses')).toHaveText('01');
   await expect(page.locator('#total-score')).not.toHaveText('0');
-  await expect(giant).toBeHidden();
+  await expect.poll(() => goatOnScreen(page, 4)).toBe(false);
 });

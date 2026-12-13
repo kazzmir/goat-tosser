@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Scene } from 'three';
 import { height, landscape } from '../src/world';
+import { aimAtGoat, installGoatAimProbe, mainScript } from './goat-aim';
 
 test('the next range has different, repeatable terrain', () => {
   const samples = () => [height(0, 0), height(-16, -6), height(21, -12), height(11, 26)];
@@ -15,10 +16,7 @@ test('the next range has different, repeatable terrain', () => {
 
 test('clearing the range shows the final total and advances to a fresh range', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 680 });
-  const script = '**/src/main.ts*';
-  await page.route(script, async route => {
-    const response = await route.fetch();
-    const source = await response.text();
+  await installGoatAimProbe(page, source => {
     // Start one goat short of a clear, then play the last toss normally.
     const fixture = `reset(true);
       for (const goat of goats) {
@@ -30,15 +28,12 @@ test('clearing the range shows the final total and advances to a fresh range', a
       tossesLabel.textContent = pad(tosses);
       totalPoints = 1200;
       totalScore.textContent = '1,200';`;
-    await route.fulfill({ response, body: source.replace('reset(true);', fixture) });
+    return source.replace('reset(true);', fixture);
   });
   await page.goto('/');
   const summary = page.getByRole('region', { name: 'Range cleared' });
   await expect(summary).toBeHidden();
-  const target = page.locator('.marker[data-goat="2"]');
-  await expect(target).toBeVisible();
-  const box = (await target.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
+  await aimAtGoat(page, 2);
   await expect(page.locator('#target-label')).toContainText('G-02');
   await page.keyboard.press('Space');
   await expect(summary).toBeVisible();
@@ -46,7 +41,7 @@ test('clearing the range shows the final total and advances to a fresh range', a
   const lastPoints = Number(await page.locator('#landed-score').textContent());
   expect(lastPoints).toBeGreaterThan(0);
   await expect(page.locator('#range-final-score')).toHaveText((1200 + lastPoints).toLocaleString('en-US'));
-  await page.unroute(script);
+  await page.unroute(mainScript);
   await page.getByRole('button', { name: 'Next range' }).click();
   await expect(page).toHaveURL(/\?range=2$/);
   await expect(page.locator('.intro [data-range-number]')).toHaveText('02');
