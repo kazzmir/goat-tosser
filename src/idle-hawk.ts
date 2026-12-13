@@ -13,6 +13,7 @@ function palette(shade: string, base: string, sheen: string, breast: string, cer
 const palettes = {
   redtail: palette('#37231a', '#794d30', '#af794d', '#ead1a2', '#e8a64a', '#797b73', '#292b2b'),
   blackwing: palette('#13151d', '#262936', '#4e5162', '#4a4956', '#999482', '#707988', '#1b212d'),
+  rainbow: palette('#503168', '#826ab5', '#b2b9df', '#daebc6', '#f3bd67', '#a96fa7', '#443453'),
 };
 type Pigments = ReturnType<typeof palette>;
 const axisY = new T.Vector3(0, 1, 0);
@@ -30,9 +31,14 @@ function coat(x: number, y: number, z: number, chest: boolean, pigments: Pigment
   const front = smooth(z, chest ? -.1 : .24, .86);
   const pale = front * (chest ? .95 : 1 - smooth(y, -.68, .12));
   const mottle = .5 + .5 * Math.sin(x * 19 + Math.sin(y * 18 + z * 4)) * Math.cos(z * 14 - y * 22);
-  return pigments.shade.clone().lerp(pigments.brown, .4 + .45 * mottle)
+  const color = pigments.shade.clone().lerp(pigments.brown, .4 + .45 * mottle)
     .lerp(pigments.rust, smooth(y, -.5, .9) * .48 + front * .28)
     .lerp(pigments.cream, pale * (.73 + .27 * mottle));
+  if (pigments === palettes.rainbow) {
+    const hue = T.MathUtils.euclideanModulo((1 - y) * .39 + z * .08 + (chest ? .36 : 0), 1);
+    color.lerp(new T.Color().setHSL(hue, .74, .34 + mottle * .18), .82);
+  }
+  return color;
 }
 
 // Small curved, overlapping feather surfaces, with a raised central shaft.

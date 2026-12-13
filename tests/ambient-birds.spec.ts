@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { Scene } from 'three';
+import { Scene, Vector3 } from 'three';
 import { createAmbientBirds, createBirdPath } from '../src/ambient-birds';
 import { height, landscape, random } from '../src/world';
 
@@ -28,16 +28,17 @@ test('bird paths arrive from all directions, favor the upper mountain, and clear
 
 test('ambient birds fly straight and are removed at the end of their crossing', () => {
   const scene = new Scene();
-  const update = createAmbientBirds(scene, { floor: 0, summit: 60 }, () => 0, random(91));
+  const birds = createAmbientBirds(scene, { floor: 0, summit: 60 }, () => 0, random(91));
+  const eye = new Vector3(20, 50, 180);
   const initial = [...scene.children];
   expect(initial).toHaveLength(3);
   const bird = initial[0], start = bird.position.clone();
-  update(.2);
+  birds.update(.2, eye);
   const step = bird.position.clone().sub(start);
-  update(.2);
+  birds.update(.2, eye);
   expect(step.length()).toBeGreaterThan(3);
   expect(bird.position.distanceTo(start.addScaledVector(step, 2))).toBeLessThan(1e-9);
-  update(16);
+  birds.update(16, eye);
   for (const flownAway of initial) expect(flownAway.parent).toBeNull();
   expect(scene.children.some(child => child.name === 'ambient-bird')).toBe(true);
 });

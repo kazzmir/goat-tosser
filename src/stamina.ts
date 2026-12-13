@@ -9,8 +9,8 @@ export class HawkStamina {
     this.reserve = capacity;
   }
 
-  reset(now: number) {
-    this.reserve = this.capacity;
+  reset(now: number, charge = this.capacity) {
+    this.reserve = Math.min(this.capacity, Math.max(0, charge));
     this.perchedAt = now;
   }
 

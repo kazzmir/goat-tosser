@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 98">
+  <defs>
+    <linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#4a4563"/><stop offset="1" stop-color="#252437"/></linearGradient>
+    <linearGradient id="feathers" x1=".25" y1=".04" x2=".67" y2="1">
+      <stop stop-color="#ff858e"/><stop offset=".19" stop-color="#ffab68"/><stop offset=".35" stop-color="#f9d873"/><stop offset=".53" stop-color="#7ecf8f"/><stop offset=".71" stop-color="#65a9d5"/><stop offset=".87" stop-color="#8f82cf"/><stop offset="1" stop-color="#a76cb5"/>
+    </linearGradient>
+    <linearGradient id="bill" x1=".4" x2=".21" y2="1"><stop stop-color="#f9cf80"/><stop offset=".65" stop-color="#b58585"/><stop offset="1" stop-color="#52405e"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h160v98H0z"/>
+  <g fill="none" stroke="#c2adff" opacity=".25"><circle cx="65" cy="29" r="20"/><circle cx="65" cy="29" r="25"/></g>
+  <path fill="#726d8b" opacity=".44" d="M0 76 25 52l11 11 13-15 28 24 19-19 12 8 24-27 28 29v35H0Z"/>
+  <path fill="#2a3147" opacity=".8" d="M0 85 22 73l12 4 24-17 20 13 17-6 17 5 24-17 24 17v26H0Z"/>
+  <path fill="#7376a9" stroke="#342d53" stroke-width="1.2" d="m64 51-5 16 6-2-5 12 6-1-5 22h77l-8-24-18-25z"/>
+  <path fill="url(#feathers)" stroke="#3c3052" stroke-width="1.1" d="M51 48q-1-12 6-21 9-15 29-17 21-3 34 11l8 8-3 1 7 8-4 1 6 10-5-2 5 13-7-3 3 10-7-3-1 9-7-4-2 8-6-5-3 6-8-7-4 4-6-6-4 3-5-7-7 1-2-8q-10-1-17-10Z"/>
+  <g fill="none" stroke="#ffeacd" stroke-linecap="round" opacity=".58">
+    <path d="M83 18q6-2 13-1m4 1 7 2m-21 5 9-1m3 3 10 1m1 5 9 4m-23-3 8 2m2 6 12 7m-24-8 6 4m-8 7 8 5m8-6 8 6m-12-2 4 7m13-5 6 7"/>
+    <path d="m71 69 3 6m6-3 2 6m5-3 3 7m7-2 2 6m-27-4 3 7m7-5 2 7m7-5 4 8m8-7 4 7"/>
+  </g>
+  <path fill="#6d4e73" d="M44 55q8-3 20-1-2 5-8 8l-13 1z"/>
+  <path fill="url(#bill)" stroke="#41334a" stroke-width=".9" d="M61 43q-8-3-16 1-10 4-14 12-4 7 0 15 1 3 5 5-1-8 4-12 6-4 12-5 9-2 14-10z"/>
+  <ellipse cx="52.5" cy="47.4" rx="2.4" ry="1.1" fill="#715363" transform="rotate(-13 52.5 47.4)"/>
+  <path fill="#543852" d="M62 36q9-7 21-2 1 8-5 12-9 4-14-3z"/>
+  <circle cx="73.5" cy="39" r="6.4" fill="#f6c46b"/>
+  <circle cx="72.7" cy="39.1" r="3.6" fill="#241a34"/>
+  <circle cx="71.6" cy="37.4" r="1.2" fill="#fff4dc"/>
+</svg>

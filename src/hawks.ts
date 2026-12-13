@@ -1,7 +1,7 @@
 import { standardLiftCapacityKg, type HawkProfile } from './goat-physics';
 import { rechargeMilliseconds, staminaCapacity } from './stamina';
 
-export type HawkAppearance = 'redtail' | 'blackwing';
+export type HawkAppearance = 'redtail' | 'blackwing' | 'rainbow';
 
 export type PlayableHawk = HawkProfile & {
   name: string;
@@ -11,6 +11,7 @@ export type PlayableHawk = HawkProfile & {
   returnSpeed: number;
   staminaBars: number;
   rechargeMsPerBar: number;
+  limited?: boolean;
 };
 
 export const defaultHawk: PlayableHawk = {
@@ -25,4 +26,11 @@ export const blackwing: PlayableHawk = {
   rechargeMsPerBar: rechargeMilliseconds / .8,
 };
 
-export const hawkProfiles = [defaultHawk, blackwing];
+export const rainbowHawk: PlayableHawk = {
+  name: 'Rainbow', appearance: 'rainbow', portrait: '/rainbow-portrait.svg',
+  flightSpeed: defaultHawk.flightSpeed * 1.15, returnSpeed: defaultHawk.returnSpeed * 1.15,
+  staminaBars: 2, liftCapacityKg: blackwing.liftCapacityKg * 1.15,
+  rechargeMsPerBar: Infinity, limited: true,
+};
+
+export const hawkProfiles = [defaultHawk, blackwing, rainbowHawk];

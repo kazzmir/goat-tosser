@@ -392,6 +392,13 @@ h2 {
   color: #fff6bb;
   background: currentColor;
 }
+.rainbow-marker {
+  width: 11px;
+  height: 11px;
+  color: #fff6df;
+  background: linear-gradient(135deg, #ff7d80, #ffe86e 35%, #78ebad 55%, #9f9fff 80%);
+  box-shadow: 0 0 10px #ffd4f199;
+}
 .fall-score {
   position: absolute;
   transform: translateY(-50%);
@@ -523,6 +530,10 @@ h2 {
 .reticle.locked {
   color: var(--lime);
   border-color: var(--lime);
+}
+.reticle.rainbow-lock {
+  color: #ffdcfa;
+  border-color: currentColor;
 }
 .reticle.blocked {
   color: #ffab87;
@@ -684,6 +695,13 @@ kbd {
 }
 .hawk-card.selected {
   border-color: #d4f855a6;
+}
+.hawk-hud:has(.bonus:not([hidden])) .hawk-card {
+  width: 113px;
+}
+.hawk-card.bonus.selected {
+  --lime: #f5c5f6;
+  border-color: #f5c5f6bc;
 }
 .hawk-select {
   position: relative;
@@ -912,6 +930,9 @@ dialog p {
   .hawk-card {
     width: 108px;
     padding: 4px;
+  }
+  .hawk-hud:has(.bonus:not([hidden])) .hawk-card {
+    width: 94px;
   }
   .hawk-select {
     margin-bottom: 4px;
